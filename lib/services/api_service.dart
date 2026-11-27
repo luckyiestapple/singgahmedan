@@ -1,0 +1,296 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
+import '../models/api_exception.dart';
+import '../models/kuliner_model.dart';
+import '../models/penginapan_model.dart';
+import '../models/user_model.dart';
+import 'auth_session.dart';
+
+/// Client HTTP terpusat untuk berkomunikasi dengan Web API yang sama
+/// dengan App 1 (Web) — menangani Auth Token, CRUD Penginapan, API Kuliner,
+/// validasi 422, otorisasi 401/403, dan konflik konkurensi 409.
+class ApiService {
+  final AuthSession session;
+  final http.Client _client;
+
+  ApiService({required this.session, http.Client? client})
+      : _client = client ?? http.Client();
+
+  Map<String, String> _headers({bool withAuth = true}) {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    };
+    if (withAuth && session.token != null && session.token!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer ${session.token}';
+    }
+    return headers;
+  }
+
+  Uri _buildUri(String path, [Map<String, String>? queryParameters]) {
+    final raw = '${session.baseUrl}$path';
+    final uri = Uri.parse(raw);
+    if (queryParameters == null || queryParameters.isEmpty) {
+      return uri;
+    }
+    return uri.replace(queryParameters: queryParameters);
+  }
+
+  /// Login memakai endpoint autentikasi yang sama dengan App 1 (Web).
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri(ApiConfig.loginEndpoint),
+        headers: _headers(withAuth: false),
+        body: jsonEncode({'email': email.trim(), 'password': password}),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final payload = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+
+    final token = (payload['token'] ?? payload['access_token'] ?? '').toString();
+    if (token.isEmpty) {
+      throw const ApiException(
+        statusCode: 500,
+        message: 'Token autentikasi tidak ditemukan pada response server.',
+      );
+    }
+
+    final userMap = payload['user'] is Map<String, dynamic>
+        ? payload['user'] as Map<String, dynamic>
+        : <String, dynamic>{
+            'id': payload['id'] ?? 0,
+            'name': payload['name'] ?? email.split('@').first,
+            'email': email.trim(),
+            'role': payload['role'] ?? 'operator',
+          };
+
+    await session.saveSession(
+      token: token,
+      user: UserModel.fromJson(userMap),
+    );
+  }
+
+  Future<void> logout() async {
+    try {
+      await _send(
+        () => _client.post(
+          _buildUri(ApiConfig.logoutEndpoint),
+          headers: _headers(),
+        ),
+      );
+    } catch (_) {
+      // Tetap bersihkan sesi lokal meskipun token sudah kedaluwarsa di server.
+    } finally {
+      await session.clearSession();
+    }
+  }
+
+  /// Mengambil daftar penginapan (termasuk data yang dibuat dari App 1).
+  Future<List<PenginapanModel>> fetchPenginapan({
+    String? search,
+    String? status,
+  }) async {
+    final query = <String, String>{};
+    if (search != null && search.trim().isNotEmpty) {
+      query['search'] = search.trim();
+    }
+    if (status != null && status.isNotEmpty && status != 'semua') {
+      query['status'] = status;
+    }
+
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.penginapanEndpoint, query),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final items = _extractList(body['data'] ?? body['items'] ?? body);
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(PenginapanModel.fromJson)
+        .toList();
+  }
+
+  /// Mengambil detail terbaru penginapan dari server (memastikan version terbaru).
+  Future<PenginapanModel> fetchPenginapanDetail(int id) async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri('${ApiConfig.penginapanEndpoint}/$id'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final data = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+    return PenginapanModel.fromJson(data);
+  }
+
+  /// Menambahkan data penginapan baru dari App 2 (Flutter).
+  Future<PenginapanModel> createPenginapan(PenginapanModel item) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri(ApiConfig.penginapanEndpoint),
+        headers: _headers(),
+        body: jsonEncode(item.toPayload(includeVersion: false)),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final data = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+    return PenginapanModel.fromJson(data);
+  }
+
+  /// Fokus utama App 2: Mengupdate data penginapan yang dibuat dari App 1 (Web).
+  /// Mengirimkan [version] & [updated_at] agar konflik update (409) terdeteksi.
+  Future<PenginapanModel> updatePenginapan(PenginapanModel item) async {
+    final response = await _send(
+      () => _client.put(
+        _buildUri('${ApiConfig.penginapanEndpoint}/${item.id}'),
+        headers: _headers(),
+        body: jsonEncode(item.toPayload(includeVersion: true)),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final data = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+    return PenginapanModel.fromJson(data);
+  }
+
+  /// Menghapus penginapan (menangani restrict/cascade dari relasi database).
+  Future<String> deletePenginapan(int id) async {
+    final response = await _send(
+      () => _client.delete(
+        _buildUri('${ApiConfig.penginapanEndpoint}/$id'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Data penginapan berhasil dihapus.').toString();
+  }
+
+  /// Mengambil daftar kuliner dari API kuliner yang terintegrasi.
+  Future<List<KulinerModel>> fetchKuliner() async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.kulinerEndpoint),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final items = _extractList(body['data'] ?? body['items'] ?? body);
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(KulinerModel.fromJson)
+        .toList();
+  }
+
+  Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      final response = await request().timeout(ApiConfig.requestTimeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response;
+      }
+      throw _parseError(response);
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        await session.clearSession();
+      }
+      rethrow;
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
+      );
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 408,
+        message: 'Koneksi ke server API timeout. Silakan coba lagi.',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Gagal mengirim permintaan ke server API.',
+      );
+    }
+  }
+
+  Map<String, dynamic> _decodeBody(http.Response response) {
+    if (response.body.trim().isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {'data': decoded};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  List<dynamic> _extractList(dynamic raw) {
+    if (raw is List) return raw;
+    if (raw is Map<String, dynamic>) {
+      if (raw['data'] is List) return raw['data'] as List;
+      if (raw['items'] is List) return raw['items'] as List;
+    }
+    return const [];
+  }
+
+  ApiException _parseError(http.Response response) {
+    final body = _decodeBody(response);
+    final statusCode = response.statusCode;
+
+    final rawErrors = body['errors'];
+    final fieldErrors = <String, List<String>>{};
+    if (rawErrors is Map<String, dynamic>) {
+      for (final entry in rawErrors.entries) {
+        if (entry.value is List) {
+          fieldErrors[entry.key] =
+              (entry.value as List).map((e) => e.toString()).toList();
+        } else if (entry.value != null) {
+          fieldErrors[entry.key] = [entry.value.toString()];
+        }
+      }
+    }
+
+    String message = (body['message'] ?? '').toString().trim();
+    if (message.isEmpty) {
+      message = switch (statusCode) {
+        401 => 'Sesi berakhir atau token tidak valid (401). Silakan login ulang.',
+        403 => 'Akses ditolak (403). Role akun Anda tidak memiliki hak untuk aksi ini.',
+        404 => 'Data tidak ditemukan di server (404).',
+        409 =>
+          'Konflik data (409): Data telah diubah oleh App 1/pengguna lain. Muat ulang data terbaru.',
+        422 => 'Validasi input gagal (422). Periksa kembali isian formulir.',
+        _ => 'Terjadi kesalahan pada server (HTTP $statusCode).',
+      };
+    }
+
+    return ApiException(
+      statusCode: statusCode,
+      message: message,
+      fieldErrors: fieldErrors,
+    );
+  }
+}
