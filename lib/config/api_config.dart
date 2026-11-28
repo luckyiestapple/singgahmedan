@@ -7,12 +7,14 @@
 class ApiConfig {
   ApiConfig._();
 
-  static const String defaultBaseUrl = 'http://10.0.2.2:8000/api/v1';
-  static const Duration requestTimeout = Duration(seconds: 15);
+  static const String defaultBaseUrl =
+      'https://snooze-study-gravy.ngrok-free.dev/api/v1';
 
-  static const String loginEndpoint = '/login';
-  static const String logoutEndpoint = '/logout';
-  static const String profileEndpoint = '/me';
-  static const String penginapanEndpoint = '/penginapan';
+  static const Duration requestTimeout = Duration(seconds: 20);
+
+  static const String loginEndpoint = '/auth/login';
+  static const String logoutEndpoint = '/auth/logout';
+  static const String profileEndpoint = '/auth/me';
+  static const String penginapanEndpoint = '/hotels';
   static const String kulinerEndpoint = '/kuliner';
 }

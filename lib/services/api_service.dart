@@ -25,6 +25,7 @@ class ApiService {
     final headers = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
     };
     if (withAuth && session.token != null && session.token!.isNotEmpty) {
       headers['Authorization'] = 'Bearer ${session.token}';
