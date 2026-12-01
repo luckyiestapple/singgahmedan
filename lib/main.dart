@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/admin_dashboard_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/penginapan_list_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_session.dart';
 
@@ -38,13 +38,15 @@ class _SinggahMedanAppState extends State<SinggahMedanApp> {
           title: 'SinggahMedan - App 2',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF0F766E),
+            ),
             useMaterial3: true,
           ),
           home: !_session.isInitialized
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : _session.isAuthenticated
-              ? PenginapanListScreen(session: _session, apiService: _apiService)
+              ? AdminDashboardScreen(session: _session, apiService: _apiService)
               : LoginScreen(session: _session, apiService: _apiService),
         );
       },

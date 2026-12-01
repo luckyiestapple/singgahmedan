@@ -13,6 +13,7 @@ class ApiConfig {
   static const Duration requestTimeout = Duration(seconds: 20);
 
   static const String loginEndpoint = '/auth/login';
+  static const String registerEndpoint = '/auth/register';
   static const String logoutEndpoint = '/auth/logout';
   static const String profileEndpoint = '/auth/me';
   static const String penginapanEndpoint = '/hotels';

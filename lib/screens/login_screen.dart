@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../models/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_session.dart';
+import 'register_screen.dart';
 
-/// Halaman Login App 2 (Mobile Flutter) menggunakan endpoint autentikasi
-/// yang sama dengan App 1 (Web).
+/// Halaman Login App 2 (Mobile Flutter) selaras dengan tampilan auth CI4 Singgah Medan.
 class LoginScreen extends StatefulWidget {
   final AuthSession session;
   final ApiService apiService;
@@ -84,175 +84,369 @@ class _LoginScreenState extends State<LoginScreen> {
     return (list != null && list.isNotEmpty) ? list.first : null;
   }
 
+  void _bukaLupaSandiDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Lupa Sandi'),
+        content: const Text(
+          'Silakan atur ulang kata sandi melalui halaman Web Singgah Medan (/lupa-sandi) atau hubungi administrator.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    String? hint,
+    String? errorText,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      errorText: errorText,
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFD6D3D1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFFD6D3D1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.6),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    const primaryTeal = Color(0xFF0F766E);
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F7F4),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.hotel_rounded,
-                      size: 64,
-                      color: theme.colorScheme.primary,
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFE7E5E4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'SinggahMedan',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'App 2 (Mobile Flutter) — Penginapan & Kuliner',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    if (_errorBanner != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.error_outline,
-                              color: theme.colorScheme.onErrorContainer,
+                  ],
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Header Identitas Singgah Medan
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: primaryTeal.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _errorBanner!,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
-                              ),
+                            child: const Icon(
+                              Icons.hotel_rounded,
+                              color: primaryTeal,
+                              size: 22,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'Singgah Medan',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: primaryTeal,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: const Icon(Icons.email_outlined),
-                        border: const OutlineInputBorder(),
-                        errorText: _serverError('email'),
+                      const Text(
+                        'Masuk',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1C1917),
+                        ),
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Email wajib diisi';
-                        }
-                        if (!value.contains('@')) {
-                          return 'Format email tidak valid';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _isLoading ? null : _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        errorText: _serverError('password'),
-                        suffixIcon: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _obscurePassword = !_obscurePassword;
-                            });
-                          },
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Masuk ke akun Singgah Medan Anda untuk melanjutkan.',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: Color(0xFF78716C),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      if (_errorBanner != null) ...[
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: Color(0xFFDC2626),
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _errorBanner!,
+                                  style: const TextStyle(
+                                    color: Color(0xFF991B1B),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Email atau Username
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'Email atau Username',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1C1917),
                           ),
                         ),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Password wajib diisi';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          _showServerSettings = !_showServerSettings;
-                        });
-                      },
-                      icon: const Icon(Icons.dns_outlined, size: 18),
-                      label: Text(
-                        _showServerSettings
-                            ? 'Sembunyikan URL Server API'
-                            : 'Atur URL Server API',
-                      ),
-                    ),
-                    if (_showServerSettings) ...[
-                      const SizedBox(height: 8),
                       TextFormField(
-                        controller: _baseUrlController,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                          labelText: 'Base URL Web API',
-                          hintText: 'http://192.168.1.10:8000/api/v1',
-                          prefixIcon: Icon(Icons.link),
-                          border: OutlineInputBorder(),
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        decoration: _inputDecoration(
+                          hint: 'Masukkan email atau username',
+                          errorText: _serverError('email'),
                         ),
                         validator: (value) {
                           if (value == null || value.trim().isEmpty) {
-                            return 'Base URL tidak boleh kosong';
-                          }
-                          if (!value.startsWith('http://') &&
-                              !value.startsWith('https://')) {
-                            return 'Harus diawali http:// atau https://';
+                            return 'Email atau username wajib diisi';
                           }
                           return null;
                         },
                       ),
-                      const SizedBox(height: 8),
-                    ],
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _isLoading ? null : _submit,
-                      icon: _isLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.login),
-                      label: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: Text(_isLoading ? 'Memproses...' : 'Masuk'),
+                      const SizedBox(height: 16),
+
+                      // Password
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          'Password',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1C1917),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _isLoading ? null : _submit(),
+                        decoration: _inputDecoration(
+                          hint: 'Masukkan password',
+                          errorText: _serverError('password'),
+                          suffixIcon: IconButton(
+                            onPressed: () {
+                              setState(() {
+                                _obscurePassword = !_obscurePassword;
+                              });
+                            },
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Password wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      // Lupa Sandi?
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _bukaLupaSandiDialog,
+                          style: TextButton.styleFrom(
+                            foregroundColor: primaryTeal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Lupa sandi?',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Tombol Masuk
+                      FilledButton(
+                        onPressed: _isLoading ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: primaryTeal,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Masuk',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Tautan Daftar
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'Belum punya akun? ',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: Color(0xFF78716C),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              widget.session.setBaseUrl(
+                                _baseUrlController.text,
+                              );
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => RegisterScreen(
+                                    session: widget.session,
+                                    apiService: widget.apiService,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: const Text(
+                              'Daftar',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: primaryTeal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
+                      const Divider(height: 1, color: Color(0xFFE7E5E4)),
+                      const SizedBox(height: 8),
+
+                      // Pengaturan URL Server API (untuk kebutuhan demo)
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _showServerSettings = !_showServerSettings;
+                          });
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFF78716C),
+                        ),
+                        icon: const Icon(Icons.dns_outlined, size: 17),
+                        label: Text(
+                          _showServerSettings
+                              ? 'Sembunyikan URL Server API'
+                              : 'Atur URL Server API',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      if (_showServerSettings) ...[
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          controller: _baseUrlController,
+                          keyboardType: TextInputType.url,
+                          decoration:
+                              _inputDecoration(
+                                hint: 'https://.../api/v1',
+                              ).copyWith(
+                                labelText: 'Base URL Web API',
+                                prefixIcon: const Icon(Icons.link, size: 18),
+                              ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Base URL tidak boleh kosong';
+                            }
+                            if (!value.startsWith('http://') &&
+                                !value.startsWith('https://')) {
+                              return 'Harus diawali http:// atau https://';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),

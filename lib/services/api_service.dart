@@ -83,6 +83,63 @@ class ApiService {
     );
   }
 
+  /// Mendaftarkan akun pengguna baru.
+  Future<void> register({
+    required String nama,
+    required String email,
+    required String noHp,
+    String? jenisKelamin,
+    String? tanggalLahir,
+    String? kotaAsal,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final payload = <String, dynamic>{
+      'nama': nama.trim(),
+      'email': email.trim(),
+      'no_hp': noHp.trim(),
+      'password': password,
+      'password2': passwordConfirmation,
+      'password_confirmation': passwordConfirmation,
+      if (jenisKelamin != null && jenisKelamin.trim().isNotEmpty)
+        'jenis_kelamin': jenisKelamin.trim(),
+      if (tanggalLahir != null && tanggalLahir.trim().isNotEmpty)
+        'tanggal_lahir': tanggalLahir.trim(),
+      if (kotaAsal != null && kotaAsal.trim().isNotEmpty)
+        'kota_asal': kotaAsal.trim(),
+    };
+
+    final response = await _send(
+      () => _client.post(
+        _buildUri(ApiConfig.registerEndpoint),
+        headers: _headers(withAuth: false),
+        body: jsonEncode(payload),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final data = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+
+    final token = (data['token'] ?? data['access_token'] ?? '').toString();
+    if (token.isNotEmpty) {
+      final userMap = data['user'] is Map<String, dynamic>
+          ? data['user'] as Map<String, dynamic>
+          : <String, dynamic>{
+              'id': data['id'] ?? 0,
+              'name': data['name'] ?? data['nama'] ?? nama.trim(),
+              'email': email.trim(),
+              'role': data['role'] ?? 'user',
+            };
+
+      await session.saveSession(
+        token: token,
+        user: UserModel.fromJson(userMap),
+      );
+    }
+  }
+
   Future<void> logout() async {
     try {
       await _send(
@@ -205,6 +262,94 @@ class ApiService {
         .whereType<Map<String, dynamic>>()
         .map(KulinerModel.fromJson)
         .toList();
+  }
+
+  /// Mengambil data ringkasan dan daftar untuk dashboard admin.
+  Future<Map<String, dynamic>> fetchAdminDashboard() async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri('/admin/dashboard'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+  }
+
+  /// Memperbarui status dan balasan admin pada pesan masuk.
+  Future<String> updateAdminPesan({
+    required int id,
+    required String status,
+    required String balasanAdmin,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri('/admin/pesan/$id/status'),
+        headers: _headers(),
+        body: jsonEncode({
+          'status': status,
+          'balasan_admin': balasanAdmin.trim(),
+        }),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Status pesan berhasil diperbarui.').toString();
+  }
+
+  /// Menghapus ulasan berdasarkan ID.
+  Future<String> deleteAdminUlasan(int id) async {
+    final response = await _send(
+      () => _client.delete(
+        _buildUri('/admin/ulasan/$id'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Ulasan berhasil dihapus.').toString();
+  }
+
+  /// Mengubah peran pengguna (admin/user) berdasarkan ID.
+  Future<String> toggleAdminPenggunaPeran(int id) async {
+    final response = await _send(
+      () => _client.patch(
+        _buildUri('/admin/pengguna/$id/peran'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Peran pengguna berhasil diperbarui.').toString();
+  }
+
+  /// Menghapus pengguna berdasarkan ID.
+  Future<String> deleteAdminPengguna(int id) async {
+    final response = await _send(
+      () => _client.delete(
+        _buildUri('/admin/pengguna/$id'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Pengguna berhasil dihapus.').toString();
+  }
+
+  /// Melakukan sinkronisasi data kuliner dari API eksternal.
+  Future<String> sinkronAdminKuliner() async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri('/admin/kuliner/sinkron'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Sinkronisasi data kuliner berhasil.').toString();
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
