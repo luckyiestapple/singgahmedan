@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/penginapan_model.dart';
 import '../services/api_service.dart';
@@ -121,7 +121,8 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
             _DetailTile(
               icon: Icons.bed_outlined,
               title: 'Ketersediaan Kamar',
-              value: '${_data.kamarTersedia} tersedia dari ${_data.jumlahKamar} kamar',
+              value:
+                  '${_data.kamarTersedia} tersedia dari ${_data.jumlahKamar} kamar',
             ),
             _DetailTile(
               icon: Icons.room_service_outlined,
@@ -135,7 +136,9 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
             ),
             const SizedBox(height: 16),
             Card(
-              color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.45),
+              color: theme.colorScheme.secondaryContainer.withValues(
+                alpha: 0.45,
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(

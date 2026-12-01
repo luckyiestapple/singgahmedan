@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/api_exception.dart';
 import '../models/penginapan_model.dart';
@@ -147,9 +147,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
     try {
       final msg = await widget.apiService.deletePenginapan(item.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       await _loadData();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -238,7 +236,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
               itemCount: _statusFilters.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final (value, label) = _statusFilters[index];
                 final selected = _selectedStatus == value;
@@ -311,7 +309,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
       itemCount: _items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = _items[index];
         return _PenginapanCard(
@@ -424,10 +422,7 @@ class _PenginapanCard extends StatelessWidget {
                     label:
                         '${item.kamarTersedia}/${item.jumlahKamar} kamar tersedia',
                   ),
-                  _InfoBadge(
-                    icon: Icons.history,
-                    label: 'v${item.version}',
-                  ),
+                  _InfoBadge(icon: Icons.history, label: 'v${item.version}'),
                 ],
               ),
               if (item.kuliner != null) ...[
@@ -438,8 +433,9 @@ class _PenginapanCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer
-                        .withValues(alpha: 0.5),
+                    color: theme.colorScheme.secondaryContainer.withValues(
+                      alpha: 0.5,
+                    ),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(

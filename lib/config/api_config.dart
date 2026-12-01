@@ -3,7 +3,7 @@
 /// Sesuai Form Evaluasi (Checklist Demo Teknis):
 /// Database & API berjalan di server terpisah dari aplikasi client.
 /// - Emulator Android ke host lokal: http://10.0.2.2:8000/api/v1
-/// - Perangkat fisik / server LAN: http://<IP-SERVER>:8000/api/v1
+/// - Perangkat fisik / server LAN: `http://<IP-SERVER>:8000/api/v1`
 class ApiConfig {
   ApiConfig._();
 

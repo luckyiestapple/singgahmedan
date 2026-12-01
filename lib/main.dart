@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'screens/login_screen.dart';
 import 'screens/penginapan_list_screen.dart';
@@ -42,18 +42,10 @@ class _SinggahMedanAppState extends State<SinggahMedanApp> {
             useMaterial3: true,
           ),
           home: !_session.isInitialized
-              ? const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                )
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : _session.isAuthenticated
-                  ? PenginapanListScreen(
-                      session: _session,
-                      apiService: _apiService,
-                    )
-                  : LoginScreen(
-                      session: _session,
-                      apiService: _apiService,
-                    ),
+              ? PenginapanListScreen(session: _session, apiService: _apiService)
+              : LoginScreen(session: _session, apiService: _apiService),
         );
       },
     );

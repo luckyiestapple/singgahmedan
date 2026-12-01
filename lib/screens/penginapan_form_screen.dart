@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/api_exception.dart';
 import '../models/kuliner_model.dart';
@@ -96,8 +96,9 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
     _fasilitasController.text = data.fasilitas;
     _deskripsiController.text = data.deskripsi;
 
-    _selectedTipe =
-        _tipeOptions.contains(data.tipe) ? data.tipe : _tipeOptions.first;
+    _selectedTipe = _tipeOptions.contains(data.tipe)
+        ? data.tipe
+        : _tipeOptions.first;
     _selectedStatus = _statusOptions.any((e) => e.$1 == data.status)
         ? data.status
         : 'tersedia';
@@ -471,8 +472,8 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                         _submitting
                             ? 'Menyimpan...'
                             : widget.isEdit
-                                ? 'Simpan Perubahan (Update)'
-                                : 'Simpan Penginapan Baru',
+                            ? 'Simpan Perubahan (Update)'
+                            : 'Simpan Penginapan Baru',
                       ),
                     ),
                   ),
