@@ -5,6 +5,11 @@ import 'kuliner_model.dart';
 class PenginapanModel {
   final int id;
   final String namaPenginapan;
+  final String kecamatan;
+  final String sarapan;
+  final double? latitude;
+  final double? longitude;
+  final String? foto;
   final String tipe;
   final String alamat;
   final int hargaPerMalam;
@@ -20,18 +25,24 @@ class PenginapanModel {
   final int version;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String? updatedAtRaw;
 
   const PenginapanModel({
     required this.id,
     required this.namaPenginapan,
-    required this.tipe,
+    this.kecamatan = 'Medan Kota',
+    this.sarapan = 'Tidak',
+    this.latitude,
+    this.longitude,
+    this.foto,
+    this.tipe = 'Hotel',
     required this.alamat,
-    required this.hargaPerMalam,
-    required this.jumlahKamar,
-    required this.kamarTersedia,
-    required this.status,
-    required this.fasilitas,
-    required this.deskripsi,
+    this.hargaPerMalam = 0,
+    this.jumlahKamar = 0,
+    this.kamarTersedia = 0,
+    this.status = 'tersedia',
+    this.fasilitas = '',
+    this.deskripsi = '',
     this.kulinerId,
     this.kuliner,
     this.createdBy,
@@ -39,6 +50,7 @@ class PenginapanModel {
     this.version = 1,
     this.createdAt,
     this.updatedAt,
+    this.updatedAtRaw,
   });
 
   factory PenginapanModel.fromJson(Map<String, dynamic> json) {
@@ -48,12 +60,25 @@ class PenginapanModel {
         : null;
 
     final rawKulinerId = json['kuliner_id'] ?? parsedKuliner?.id;
+    final rawKecamatan = (json['kecamatan'] ?? '').toString().trim();
+    final rawSarapan = (json['sarapan'] ?? '').toString().trim();
+    final rawFoto = json['foto']?.toString().trim();
+    final rawUpdatedAt = json['updated_at']?.toString().trim();
 
     return PenginapanModel(
       id: _toInt(json['id']),
       namaPenginapan:
           (json['nama_penginapan'] ?? json['nama'] ?? json['name'] ?? '')
               .toString(),
+      kecamatan: rawKecamatan.isEmpty ? 'Medan Kota' : rawKecamatan,
+      sarapan: (rawSarapan == 'Tidak' ||
+              rawSarapan == 'Ya' ||
+              rawSarapan == 'All-in')
+          ? rawSarapan
+          : 'Tidak',
+      latitude: _toDouble(json['latitude']),
+      longitude: _toDouble(json['longitude']),
+      foto: (rawFoto == null || rawFoto.isEmpty) ? null : rawFoto,
       tipe: (json['tipe'] ?? json['kategori'] ?? 'Hotel').toString(),
       alamat: (json['alamat'] ?? '').toString(),
       hargaPerMalam: _toInt(json['harga_per_malam'] ?? json['harga'] ?? 0),
@@ -69,32 +94,34 @@ class PenginapanModel {
       version: _toInt(json['version'] ?? 1),
       createdAt: _toDateTime(json['created_at']),
       updatedAt: _toDateTime(json['updated_at']),
+      updatedAtRaw:
+          (rawUpdatedAt == null || rawUpdatedAt.isEmpty) ? null : rawUpdatedAt,
     );
   }
 
-  /// Payload untuk Create (POST) dan Update (PUT).
-  /// Menyertakan [version] dan [updated_at] untuk optimistic locking (K7).
+  /// Payload untuk Create (POST) dan Update (PUT) sesuai API CI4 Hotels.
   Map<String, dynamic> toPayload({bool includeVersion = true}) {
     return {
-      'nama_penginapan': namaPenginapan,
-      'tipe': tipe,
+      'nama': namaPenginapan,
+      'kecamatan': kecamatan,
       'alamat': alamat,
-      'harga_per_malam': hargaPerMalam,
-      'jumlah_kamar': jumlahKamar,
-      'kamar_tersedia': kamarTersedia,
-      'status': status,
-      'fasilitas': fasilitas,
-      'deskripsi': deskripsi,
-      'kuliner_id': kulinerId,
-      if (includeVersion) 'version': version,
+      'sarapan': sarapan,
+      'latitude': latitude,
+      'longitude': longitude,
+      'foto': foto,
       if (includeVersion && updatedAt != null)
-        'updated_at': updatedAt!.toIso8601String(),
+        'updated_at': updatedAtRaw ?? updatedAt!.toIso8601String(),
     };
   }
 
   PenginapanModel copyWith({
     int? id,
     String? namaPenginapan,
+    String? kecamatan,
+    String? sarapan,
+    double? latitude,
+    double? longitude,
+    String? foto,
     String? tipe,
     String? alamat,
     int? hargaPerMalam,
@@ -110,10 +137,16 @@ class PenginapanModel {
     int? version,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? updatedAtRaw,
   }) {
     return PenginapanModel(
       id: id ?? this.id,
       namaPenginapan: namaPenginapan ?? this.namaPenginapan,
+      kecamatan: kecamatan ?? this.kecamatan,
+      sarapan: sarapan ?? this.sarapan,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      foto: foto ?? this.foto,
       tipe: tipe ?? this.tipe,
       alamat: alamat ?? this.alamat,
       hargaPerMalam: hargaPerMalam ?? this.hargaPerMalam,
@@ -129,6 +162,7 @@ class PenginapanModel {
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      updatedAtRaw: updatedAtRaw ?? this.updatedAtRaw,
     );
   }
 
@@ -136,6 +170,15 @@ class PenginapanModel {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  static double? _toDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    final str = value.toString().trim();
+    if (str.isEmpty) return null;
+    return double.tryParse(str);
   }
 
   static DateTime? _toDateTime(dynamic value) {

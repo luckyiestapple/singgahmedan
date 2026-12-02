@@ -292,16 +292,43 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
     }
 
     if (_items.isEmpty) {
+      final isFiltering =
+          _searchController.text.trim().isNotEmpty ||
+          _selectedStatus != 'semua';
+
       return ListView(
         padding: const EdgeInsets.all(24),
-        children: const [
-          SizedBox(height: 48),
-          Icon(Icons.hotel_class_outlined, size: 56, color: Colors.grey),
-          SizedBox(height: 12),
-          Text(
-            'Belum ada data penginapan.\nTarik ke bawah untuk menyinkronkan data dari App 1 (Web).',
-            textAlign: TextAlign.center,
+        children: [
+          const SizedBox(height: 48),
+          Icon(
+            isFiltering ? Icons.search_off : Icons.hotel_class_outlined,
+            size: 56,
+            color: Colors.grey,
           ),
+          const SizedBox(height: 12),
+          Text(
+            isFiltering
+                ? 'Data hotel tidak tersedia / tidak ditemukan untuk pencarian tersebut.'
+                : 'Belum ada data penginapan.\nTarik ke bawah untuk menyinkronkan data dari App 1 (Web).',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyLarge,
+          ),
+          if (isFiltering) ...[
+            const SizedBox(height: 16),
+            Center(
+              child: FilledButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _searchController.clear();
+                    _selectedStatus = 'semua';
+                  });
+                  _loadData();
+                },
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reset Pencarian'),
+              ),
+            ),
+          ],
         ],
       );
     }

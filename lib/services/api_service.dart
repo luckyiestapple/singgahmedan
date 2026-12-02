@@ -19,7 +19,7 @@ class ApiService {
   final http.Client _client;
 
   ApiService({required this.session, http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   Map<String, String> _headers({bool withAuth = true}) {
     final headers = <String, String>{
@@ -43,10 +43,7 @@ class ApiService {
   }
 
   /// Login memakai endpoint autentikasi yang sama dengan App 1 (Web).
-  Future<void> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> login({required String email, required String password}) async {
     final response = await _send(
       () => _client.post(
         _buildUri(ApiConfig.loginEndpoint),
@@ -60,7 +57,8 @@ class ApiService {
         ? body['data'] as Map<String, dynamic>
         : body;
 
-    final token = (payload['token'] ?? payload['access_token'] ?? '').toString();
+    final token = (payload['token'] ?? payload['access_token'] ?? '')
+        .toString();
     if (token.isEmpty) {
       throw const ApiException(
         statusCode: 500,
@@ -77,10 +75,7 @@ class ApiService {
             'role': payload['role'] ?? 'operator',
           };
 
-    await session.saveSession(
-      token: token,
-      user: UserModel.fromJson(userMap),
-    );
+    await session.saveSession(token: token, user: UserModel.fromJson(userMap));
   }
 
   /// Mendaftarkan akun pengguna baru.
@@ -162,7 +157,7 @@ class ApiService {
   }) async {
     final query = <String, String>{};
     if (search != null && search.trim().isNotEmpty) {
-      query['search'] = search.trim();
+      query['q'] = search.trim();
     }
     if (status != null && status.isNotEmpty && status != 'semua') {
       query['status'] = status;
@@ -267,10 +262,7 @@ class ApiService {
   /// Mengambil data ringkasan dan daftar untuk dashboard admin.
   Future<Map<String, dynamic>> fetchAdminDashboard() async {
     final response = await _send(
-      () => _client.get(
-        _buildUri('/admin/dashboard'),
-        headers: _headers(),
-      ),
+      () => _client.get(_buildUri('/admin/dashboard'), headers: _headers()),
     );
 
     final body = _decodeBody(response);
@@ -303,14 +295,21 @@ class ApiService {
   /// Menghapus ulasan berdasarkan ID.
   Future<String> deleteAdminUlasan(int id) async {
     final response = await _send(
-      () => _client.delete(
-        _buildUri('/admin/ulasan/$id'),
-        headers: _headers(),
-      ),
+      () => _client.delete(_buildUri('/admin/ulasan/$id'), headers: _headers()),
     );
 
     final body = _decodeBody(response);
     return (body['message'] ?? 'Ulasan berhasil dihapus.').toString();
+  }
+
+  /// Menghapus pesan / QnA berdasarkan ID.
+  Future<String> deleteAdminPesan(int id) async {
+    final response = await _send(
+      () => _client.delete(_buildUri('/admin/pesan/$id'), headers: _headers()),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Pertanyaan QnA berhasil dihapus.').toString();
   }
 
   /// Mengubah peran pengguna (admin/user) berdasarkan ID.
@@ -323,16 +322,15 @@ class ApiService {
     );
 
     final body = _decodeBody(response);
-    return (body['message'] ?? 'Peran pengguna berhasil diperbarui.').toString();
+    return (body['message'] ?? 'Peran pengguna berhasil diperbarui.')
+        .toString();
   }
 
   /// Menghapus pengguna berdasarkan ID.
   Future<String> deleteAdminPengguna(int id) async {
     final response = await _send(
-      () => _client.delete(
-        _buildUri('/admin/pengguna/$id'),
-        headers: _headers(),
-      ),
+      () =>
+          _client.delete(_buildUri('/admin/pengguna/$id'), headers: _headers()),
     );
 
     final body = _decodeBody(response);
@@ -349,7 +347,8 @@ class ApiService {
     );
 
     final body = _decodeBody(response);
-    return (body['message'] ?? 'Sinkronisasi data kuliner berhasil.').toString();
+    return (body['message'] ?? 'Sinkronisasi data kuliner berhasil.')
+        .toString();
   }
 
   Future<http.Response> _send(Future<http.Response> Function() request) async {
@@ -367,8 +366,7 @@ class ApiService {
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message:
-            'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
+        message: 'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
       );
     } on TimeoutException {
       throw const ApiException(
@@ -412,8 +410,9 @@ class ApiService {
     if (rawErrors is Map<String, dynamic>) {
       for (final entry in rawErrors.entries) {
         if (entry.value is List) {
-          fieldErrors[entry.key] =
-              (entry.value as List).map((e) => e.toString()).toList();
+          fieldErrors[entry.key] = (entry.value as List)
+              .map((e) => e.toString())
+              .toList();
         } else if (entry.value != null) {
           fieldErrors[entry.key] = [entry.value.toString()];
         }
@@ -423,11 +422,11 @@ class ApiService {
     String message = (body['message'] ?? '').toString().trim();
     if (message.isEmpty) {
       message = switch (statusCode) {
-        401 => 'Sesi berakhir atau token tidak valid (401). Silakan login ulang.',
+        401 =>
+          'Sesi berakhir atau token tidak valid (401). Silakan login ulang.',
         403 => 'Akses ditolak (403). Role akun Anda tidak memiliki hak untuk aksi ini.',
         404 => 'Data tidak ditemukan di server (404).',
-        409 =>
-          'Konflik data (409): Data telah diubah oleh App 1/pengguna lain. Muat ulang data terbaru.',
+        409 => 'Konflik data (409): Data telah diubah oleh App 1/pengguna lain. Muat ulang data terbaru.',
         422 => 'Validasi input gagal (422). Periksa kembali isian formulir.',
         _ => 'Terjadi kesalahan pada server (HTTP $statusCode).',
       };

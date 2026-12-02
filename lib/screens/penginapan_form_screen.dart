@@ -1,15 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/api_exception.dart';
-import '../models/kuliner_model.dart';
 import '../models/penginapan_model.dart';
 import '../services/api_service.dart';
 
-/// Form Create & Update Penginapan.
-///
-/// Fokus utama App 2 (Flutter): mengupdate data Penginapan yang dibuat dari
-/// App 1 (Web), menautkan data Kuliner dari API Kuliner, menampilkan error
-/// validasi server (422), serta menangani konflik konkurensi (409).
+/// Form Create & Update Penginapan (Hotel) sesuai endpoint API CI4 `/api/v1/hotels`.
 class PenginapanFormScreen extends StatefulWidget {
   final ApiService apiService;
   final PenginapanModel? initialData;
@@ -30,120 +25,87 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _namaController;
+  late final TextEditingController _kecamatanController;
   late final TextEditingController _alamatController;
-  late final TextEditingController _hargaController;
-  late final TextEditingController _jumlahKamarController;
-  late final TextEditingController _kamarTersediaController;
-  late final TextEditingController _fasilitasController;
-  late final TextEditingController _deskripsiController;
+  late final TextEditingController _latitudeController;
+  late final TextEditingController _longitudeController;
+  late final TextEditingController _fotoController;
 
-  String _selectedTipe = 'Hotel';
-  String _selectedStatus = 'tersedia';
-  int? _selectedKulinerId;
+  String _selectedSarapan = 'Tidak';
   int _currentVersion = 1;
   DateTime? _currentUpdatedAt;
+  String? _currentUpdatedAtRaw;
 
-  List<KulinerModel> _kulinerList = [];
-  bool _loadingInitial = true;
+  bool _loadingInitial = false;
   bool _submitting = false;
   String? _errorBanner;
   Map<String, List<String>> _fieldErrors = {};
 
-  static const _tipeOptions = [
-    'Hotel',
-    'Homestay',
-    'Villa',
-    'Guest House',
-    'Kost Eksklusif',
-  ];
-
-  static const _statusOptions = [
-    ('tersedia', 'Tersedia'),
-    ('penuh', 'Penuh'),
-    ('perbaikan', 'Perbaikan'),
-  ];
+  static const _sarapanOptions = ['Tidak', 'Ya', 'All-in'];
 
   @override
   void initState() {
     super.initState();
     final data = widget.initialData;
     _namaController = TextEditingController(text: data?.namaPenginapan ?? '');
+    _kecamatanController = TextEditingController(
+      text: data?.kecamatan ?? 'Medan Kota',
+    );
     _alamatController = TextEditingController(text: data?.alamat ?? '');
-    _hargaController = TextEditingController(
-      text: data != null ? data.hargaPerMalam.toString() : '',
+    _latitudeController = TextEditingController(
+      text: data?.latitude?.toString() ?? '',
     );
-    _jumlahKamarController = TextEditingController(
-      text: data != null ? data.jumlahKamar.toString() : '',
+    _longitudeController = TextEditingController(
+      text: data?.longitude?.toString() ?? '',
     );
-    _kamarTersediaController = TextEditingController(
-      text: data != null ? data.kamarTersedia.toString() : '',
-    );
-    _fasilitasController = TextEditingController(text: data?.fasilitas ?? '');
-    _deskripsiController = TextEditingController(text: data?.deskripsi ?? '');
+    _fotoController = TextEditingController(text: data?.foto ?? '');
 
     if (data != null) {
       _applyModelToState(data);
+      _loadLatestDetail();
     }
-    _loadInitialDependencies();
   }
 
   void _applyModelToState(PenginapanModel data) {
     _namaController.text = data.namaPenginapan;
+    _kecamatanController.text = data.kecamatan;
     _alamatController.text = data.alamat;
-    _hargaController.text = data.hargaPerMalam.toString();
-    _jumlahKamarController.text = data.jumlahKamar.toString();
-    _kamarTersediaController.text = data.kamarTersedia.toString();
-    _fasilitasController.text = data.fasilitas;
-    _deskripsiController.text = data.deskripsi;
+    _latitudeController.text = data.latitude?.toString() ?? '';
+    _longitudeController.text = data.longitude?.toString() ?? '';
+    _fotoController.text = data.foto ?? '';
 
-    _selectedTipe = _tipeOptions.contains(data.tipe)
-        ? data.tipe
-        : _tipeOptions.first;
-    _selectedStatus = _statusOptions.any((e) => e.$1 == data.status)
-        ? data.status
-        : 'tersedia';
-    _selectedKulinerId = data.kulinerId;
+    _selectedSarapan = _sarapanOptions.contains(data.sarapan)
+        ? data.sarapan
+        : 'Tidak';
     _currentVersion = data.version;
     _currentUpdatedAt = data.updatedAt;
+    _currentUpdatedAtRaw = data.updatedAtRaw;
   }
 
   @override
   void dispose() {
     _namaController.dispose();
+    _kecamatanController.dispose();
     _alamatController.dispose();
-    _hargaController.dispose();
-    _jumlahKamarController.dispose();
-    _kamarTersediaController.dispose();
-    _fasilitasController.dispose();
-    _deskripsiController.dispose();
+    _latitudeController.dispose();
+    _longitudeController.dispose();
+    _fotoController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadInitialDependencies() async {
+  Future<void> _loadLatestDetail() async {
     setState(() {
       _loadingInitial = true;
       _errorBanner = null;
     });
 
     try {
-      final kulinersFuture = widget.apiService.fetchKuliner();
-      PenginapanModel? latestPenginapan;
-      if (widget.isEdit) {
-        latestPenginapan = await widget.apiService.fetchPenginapanDetail(
-          widget.initialData!.id,
-        );
-      }
-      final kuliners = await kulinersFuture;
+      final latest = await widget.apiService.fetchPenginapanDetail(
+        widget.initialData!.id,
+      );
       if (!mounted) return;
       setState(() {
-        _kulinerList = kuliners;
-        if (latestPenginapan != null) {
-          _applyModelToState(latestPenginapan);
-        }
-        if (_selectedKulinerId != null &&
-            !_kulinerList.any((k) => k.id == _selectedKulinerId)) {
-          _selectedKulinerId = null;
-        }
+        _applyModelToState(latest);
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -151,7 +113,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorBanner = 'Gagal memuat data referensi kuliner dari API.';
+        _errorBanner = 'Gagal memuat detail terbaru penginapan dari server.';
       });
     } finally {
       if (mounted) {
@@ -160,9 +122,14 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
     }
   }
 
-  String? _serverError(String field) {
+  String? _serverError(String field, [String? fallbackField]) {
     final errors = _fieldErrors[field];
-    return (errors != null && errors.isNotEmpty) ? errors.first : null;
+    if (errors != null && errors.isNotEmpty) return errors.first;
+    if (fallbackField != null) {
+      final fallback = _fieldErrors[fallbackField];
+      if (fallback != null && fallback.isNotEmpty) return fallback.first;
+    }
+    return null;
   }
 
   Future<void> _submit() async {
@@ -173,20 +140,22 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
+    final latText = _latitudeController.text.trim();
+    final lngText = _longitudeController.text.trim();
+    final fotoText = _fotoController.text.trim();
+
     final payload = PenginapanModel(
       id: widget.initialData?.id ?? 0,
       namaPenginapan: _namaController.text.trim(),
-      tipe: _selectedTipe,
+      kecamatan: _kecamatanController.text.trim(),
+      sarapan: _selectedSarapan,
       alamat: _alamatController.text.trim(),
-      hargaPerMalam: int.parse(_hargaController.text.trim()),
-      jumlahKamar: int.parse(_jumlahKamarController.text.trim()),
-      kamarTersedia: int.parse(_kamarTersediaController.text.trim()),
-      status: _selectedStatus,
-      fasilitas: _fasilitasController.text.trim(),
-      deskripsi: _deskripsiController.text.trim(),
-      kulinerId: _selectedKulinerId,
+      latitude: latText.isEmpty ? null : double.tryParse(latText),
+      longitude: lngText.isEmpty ? null : double.tryParse(lngText),
+      foto: fotoText.isEmpty ? null : fotoText,
       version: _currentVersion,
       updatedAt: _currentUpdatedAt,
+      updatedAtRaw: _currentUpdatedAtRaw,
     );
 
     setState(() => _submitting = true);
@@ -251,7 +220,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
     );
 
     if (reload == true) {
-      await _loadInitialDependencies();
+      await _loadLatestDetail();
     }
   }
 
@@ -262,8 +231,8 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
       appBar: AppBar(
         title: Text(
           widget.isEdit
-              ? 'Update Penginapan (v$_currentVersion)'
-              : 'Tambah Penginapan',
+              ? 'Update Hotel (v$_currentVersion)'
+              : 'Tambah Hotel',
         ),
       ),
       body: _loadingInitial
@@ -292,27 +261,48 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                   TextFormField(
                     controller: _namaController,
                     decoration: InputDecoration(
-                      labelText: 'Nama Penginapan *',
+                      labelText: 'Nama Hotel *',
+                      hintText: 'Contoh: Hotel Grand Mercure Medan',
                       border: const OutlineInputBorder(),
-                      errorText: _serverError('nama_penginapan'),
+                      errorText: _serverError('nama', 'nama_penginapan'),
+                    ),
+                    validator: (v) {
+                      final trimmed = (v ?? '').trim();
+                      if (trimmed.isEmpty) {
+                        return 'Nama hotel wajib diisi';
+                      }
+                      if (trimmed.length < 3) {
+                        return 'Nama hotel minimal 3 karakter';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _kecamatanController,
+                    decoration: InputDecoration(
+                      labelText: 'Kecamatan *',
+                      hintText: 'Contoh: Medan Kota',
+                      border: const OutlineInputBorder(),
+                      errorText: _serverError('kecamatan'),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Nama penginapan wajib diisi'
+                        ? 'Kecamatan wajib diisi'
                         : null,
                   ),
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
-                    initialValue: _selectedTipe,
+                    initialValue: _selectedSarapan,
                     decoration: InputDecoration(
-                      labelText: 'Tipe Penginapan *',
+                      labelText: 'Sarapan *',
                       border: const OutlineInputBorder(),
-                      errorText: _serverError('tipe'),
+                      errorText: _serverError('sarapan'),
                     ),
-                    items: _tipeOptions
-                        .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    items: _sarapanOptions
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                         .toList(),
                     onChanged: (val) {
-                      if (val != null) setState(() => _selectedTipe = val);
+                      if (val != null) setState(() => _selectedSarapan = val);
                     },
                   ),
                   const SizedBox(height: 14),
@@ -329,38 +319,27 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                         : null,
                   ),
                   const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _hargaController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Harga per Malam (Rp) *',
-                      border: const OutlineInputBorder(),
-                      errorText: _serverError('harga_per_malam'),
-                    ),
-                    validator: (v) {
-                      final parsed = int.tryParse((v ?? '').trim());
-                      if (parsed == null || parsed <= 0) {
-                        return 'Masukkan harga lebih dari 0';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
                         child: TextFormField(
-                          controller: _jumlahKamarController,
-                          keyboardType: TextInputType.number,
+                          controller: _latitudeController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                           decoration: InputDecoration(
-                            labelText: 'Jumlah Kamar *',
+                            labelText: 'Latitude (opsional)',
+                            hintText: '3.5952',
                             border: const OutlineInputBorder(),
-                            errorText: _serverError('jumlah_kamar'),
+                            errorText: _serverError('latitude'),
                           ),
                           validator: (v) {
-                            final parsed = int.tryParse((v ?? '').trim());
-                            if (parsed == null || parsed < 1) {
-                              return 'Minimal 1 kamar';
+                            final trimmed = (v ?? '').trim();
+                            if (trimmed.isEmpty) return null;
+                            final parsed = double.tryParse(trimmed);
+                            if (parsed == null || parsed < -90 || parsed > 90) {
+                              return 'Harus angka -90 s.d. 90';
                             }
                             return null;
                           },
@@ -369,23 +348,25 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: TextFormField(
-                          controller: _kamarTersediaController,
-                          keyboardType: TextInputType.number,
+                          controller: _longitudeController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                           decoration: InputDecoration(
-                            labelText: 'Kamar Tersedia *',
+                            labelText: 'Longitude (opsional)',
+                            hintText: '98.6722',
                             border: const OutlineInputBorder(),
-                            errorText: _serverError('kamar_tersedia'),
+                            errorText: _serverError('longitude'),
                           ),
                           validator: (v) {
-                            final tersedia = int.tryParse((v ?? '').trim());
-                            final total = int.tryParse(
-                              _jumlahKamarController.text.trim(),
-                            );
-                            if (tersedia == null || tersedia < 0) {
-                              return 'Tidak boleh < 0';
-                            }
-                            if (total != null && tersedia > total) {
-                              return 'Melebihi total kamar';
+                            final trimmed = (v ?? '').trim();
+                            if (trimmed.isEmpty) return null;
+                            final parsed = double.tryParse(trimmed);
+                            if (parsed == null ||
+                                parsed < -180 ||
+                                parsed > 180) {
+                              return 'Harus angka -180 s.d. 180';
                             }
                             return null;
                           },
@@ -394,66 +375,14 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedStatus,
-                    decoration: InputDecoration(
-                      labelText: 'Status Ketersediaan *',
-                      border: const OutlineInputBorder(),
-                      errorText: _serverError('status'),
-                    ),
-                    items: _statusOptions
-                        .map(
-                          (item) => DropdownMenuItem(
-                            value: item.$1,
-                            child: Text(item.$2),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedStatus = val);
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<int?>(
-                    initialValue: _selectedKulinerId,
-                    decoration: InputDecoration(
-                      labelText: 'Rekomendasi Kuliner Terdekat (API Kuliner)',
-                      border: const OutlineInputBorder(),
-                      errorText: _serverError('kuliner_id'),
-                    ),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('-- Tidak ditautkan --'),
-                      ),
-                      ..._kulinerList.map(
-                        (k) => DropdownMenuItem<int?>(
-                          value: k.id,
-                          child: Text('${k.namaKuliner} (${k.kategori})'),
-                        ),
-                      ),
-                    ],
-                    onChanged: (val) {
-                      setState(() => _selectedKulinerId = val);
-                    },
-                  ),
-                  const SizedBox(height: 14),
                   TextFormField(
-                    controller: _fasilitasController,
+                    controller: _fotoController,
+                    keyboardType: TextInputType.url,
                     decoration: InputDecoration(
-                      labelText: 'Fasilitas (contoh: WiFi, AC, Parkir)',
+                      labelText: 'URL Foto (opsional)',
+                      hintText: 'https://...',
                       border: const OutlineInputBorder(),
-                      errorText: _serverError('fasilitas'),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _deskripsiController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: 'Deskripsi',
-                      border: const OutlineInputBorder(),
-                      errorText: _serverError('deskripsi'),
+                      errorText: _serverError('foto'),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -473,7 +402,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                             ? 'Menyimpan...'
                             : widget.isEdit
                             ? 'Simpan Perubahan (Update)'
-                            : 'Simpan Penginapan Baru',
+                            : 'Simpan Hotel Baru',
                       ),
                     ),
                   ),

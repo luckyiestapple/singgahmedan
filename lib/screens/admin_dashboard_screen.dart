@@ -1,4 +1,4 @@
-﻿import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/kuliner_model.dart';
 import '../services/api_service.dart';
@@ -33,8 +33,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   static const List<({String id, String label})> _menus = [
     (id: 'ringkasan', label: 'Ringkasan'),
     (id: 'hotel', label: 'Hotel'),
-    (id: 'pesan', label: 'Pesan masuk'),
     (id: 'ulasan', label: 'Ulasan'),
+    (id: 'qna', label: 'QnA'),
     (id: 'pengguna', label: 'Pengguna'),
     (id: 'kuliner', label: 'Integrasi kuliner'),
   ];
@@ -61,12 +61,54 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<AdminRow> _penggunaList = [];
   List<KulinerModel> _kulinerList = [];
 
-  String _pesanStatusFilter = '';
+  final TextEditingController _qnaSearchController = TextEditingController();
+  String _qnaSearchQuery = '';
+  String _qnaStatusDraft = '';
+  String _qnaStatusFilter = '';
 
   @override
   void initState() {
     super.initState();
     _loadDashboardData();
+  }
+
+  @override
+  void dispose() {
+    _qnaSearchController.dispose();
+    super.dispose();
+  }
+
+  String _formatTanggalPendek(dynamic raw) {
+    final text = (raw ?? '').toString().trim();
+    if (text.isEmpty) return '-';
+    final dt = DateTime.tryParse(text);
+    if (dt == null) return text;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+  }
+
+  Widget _buildRatingStars(int rating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(
+        rating,
+        (_) =>
+            const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B)),
+      ),
+    );
   }
 
   int _toInt(dynamic v) {
@@ -397,7 +439,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildActiveSection() {
     return switch (_activeMenu) {
-      'pesan' => _buildPesanSection(),
+      'qna' => _buildQnaSection(),
       'ulasan' => _buildUlasanSection(),
       'pengguna' => _buildPenggunaSection(),
       'kuliner' => _buildKulinerSection(),
@@ -472,9 +514,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   _StatCard(
                     value: '$_countPesanBaru',
-                    title: 'Pesan baru',
-                    subtitle: 'dari $_countPesan pesan',
-                    onTap: () => _selectMenu('pesan'),
+                    title: 'QnA belum dijawab',
+                    subtitle: 'dari $_countPesan pertanyaan',
+                    onTap: () => _selectMenu('qna'),
                   ),
                   _StatCard(
                     value: '$_countUlasan',
@@ -497,125 +539,187 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             },
           ),
           const SizedBox(height: 24),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              _pillButton(
-                label: 'Cetak Laporan Rekap Hotel',
-                icon: Icons.print_outlined,
-                onPressed: () => _bukaTautanDialog(
-                  'Cetak Laporan Rekap Hotel',
-                  '/admin/laporan/hotel',
-                ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () => _bukaTautanDialog(
+                'Cetak Laporan Rekap Hotel',
+                '/admin/laporan/hotel',
               ),
-              _pillButton(
-                label: 'Cetak Rekapitulasi Pesan Tamu',
-                icon: Icons.print_outlined,
-                onPressed: () => _bukaTautanDialog(
-                  'Cetak Rekapitulasi Pesan Tamu',
-                  '/admin/laporan/pesan',
+              style: FilledButton.styleFrom(
+                backgroundColor: _sidebarBg,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 14,
                 ),
+                shape: const StadiumBorder(),
               ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          const Text(
-            'Pesan terbaru',
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'Georgia',
-              color: _textDark,
+              icon: const Icon(Icons.print_outlined, size: 17),
+              label: const Text(
+                'Cetak Laporan Rekap Hotel',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 24),
           _whitePanel(
-            padding: EdgeInsets.zero,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 720),
-                child: DataTable(
-                  headingRowColor: WidgetStateProperty.all(
-                    const Color(0xFFFAF8F3),
-                  ),
-                  columns: const [
-                    DataColumn(
-                      label: Text(
-                        'TANGGAL',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _textMuted,
-                        ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Ulasan terkini',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'Georgia',
+                        color: _textDark,
                       ),
                     ),
-                    DataColumn(
-                      label: Text(
-                        'HOTEL',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _textMuted,
-                        ),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        'PENGIRIM',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _textMuted,
-                        ),
-                      ),
-                    ),
-                    DataColumn(
-                      label: Text(
-                        'STATUS',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: _textMuted,
-                        ),
+                    TextButton(
+                      onPressed: () => _selectMenu('ulasan'),
+                      style: TextButton.styleFrom(foregroundColor: _sidebarBg),
+                      child: const Text(
+                        'Lihat semua ulasan →',
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
-                  rows: _pesanList.isEmpty
-                      ? const [
-                          DataRow(
-                            cells: [
-                              DataCell(
-                                Text(
-                                  'Belum ada pesan.',
-                                  style: TextStyle(color: _textMuted),
-                                ),
-                              ),
-                              DataCell(Text('—')),
-                              DataCell(Text('—')),
-                              DataCell(Text('—')),
-                            ],
-                          ),
-                        ]
-                      : _pesanList.take(5).map((p) {
-                          return DataRow(
-                            cells: [
-                              DataCell(
-                                Text((p['created_at'] ?? '-').toString()),
-                              ),
-                              DataCell(
-                                Text((p['hotel_nama'] ?? '-').toString()),
-                              ),
-                              DataCell(Text((p['nama'] ?? '-').toString())),
-                              DataCell(
-                                _statusChip((p['status'] ?? 'baru').toString()),
-                              ),
-                            ],
-                          );
-                        }).toList(),
                 ),
-              ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 720),
+                    child: DataTable(
+                      headingRowColor: WidgetStateProperty.all(
+                        const Color(0xFFFAF8F3),
+                      ),
+                      columns: const [
+                        DataColumn(
+                          label: Text(
+                            'TANGGAL',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                        DataColumn(
+                          label: Text(
+                            'PENGULAS',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                        DataColumn(
+                          label: Text(
+                            'HOTEL',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                        DataColumn(
+                          label: Text(
+                            'RATING',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                        DataColumn(
+                          label: Text(
+                            'ULASAN',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                      rows: _ulasanList.isEmpty
+                          ? const [
+                              DataRow(
+                                cells: [
+                                  DataCell(
+                                    Text(
+                                      'Belum ada ulasan.',
+                                      style: TextStyle(color: _textMuted),
+                                    ),
+                                  ),
+                                  DataCell(Text('—')),
+                                  DataCell(Text('—')),
+                                  DataCell(Text('—')),
+                                  DataCell(Text('—')),
+                                ],
+                              ),
+                            ]
+                          : _ulasanList.take(10).map((r) {
+                              final rating = _toInt(r['rating']).clamp(1, 5);
+                              final pengulas =
+                                  (r['penulis'] ?? r['nama'] ?? 'Anonymous')
+                                      .toString();
+                              final hotel = (r['hotel_nama'] ?? '-').toString();
+                              final ulasan = (r['isi'] ?? r['komentar'] ?? '-')
+                                  .toString();
+                              return DataRow(
+                                cells: [
+                                  DataCell(
+                                    Text(_formatTanggalPendek(r['created_at'])),
+                                  ),
+                                  DataCell(
+                                    Text(
+                                      pengulas,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: _textDark,
+                                      ),
+                                    ),
+                                  ),
+                                  DataCell(
+                                    Text(
+                                      hotel,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: _sidebarBg,
+                                      ),
+                                    ),
+                                  ),
+                                  DataCell(_buildRatingStars(rating)),
+                                  DataCell(
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 260,
+                                      ),
+                                      child: Text(
+                                        ulasan,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }).toList(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -624,217 +728,427 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ===========================================================================
-  // 2. PESAN MASUK (persis admin/pesan.php)
+  // 2. QnA (identik dengan Web CI4 localhost:8080/admin/qna)
   // ===========================================================================
-  Widget _buildPesanSection() {
-    const tabs = [
-      ('', 'Semua'),
-      ('baru', 'Baru'),
-      ('diproses', 'Diproses'),
-      ('selesai', 'Selesai'),
-    ];
+  String _qnaPenanyaName(AdminRow p) {
+    final nama = (p['nama'] ?? '').toString().trim();
+    return nama.isEmpty ? 'Anonymous' : nama;
+  }
 
-    final filtered = _pesanStatusFilter.isEmpty
-        ? _pesanList
-        : _pesanList.where((p) => p['status'] == _pesanStatusFilter).toList();
+  bool _isQnaAnswered(AdminRow p) {
+    final balasan = (p['balasan_admin'] ?? '').toString().trim();
+    final status = (p['status'] ?? '').toString().toLowerCase().trim();
+    return balasan.isNotEmpty || status == 'selesai';
+  }
+
+  Widget _qnaStatusBadge(bool answered) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: answered ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        answered ? 'Sudah Dijawab' : 'Belum Dijawab',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: answered ? const Color(0xFF166534) : const Color(0xFF92400E),
+        ),
+      ),
+    );
+  }
+
+  void _applyQnaFilter() {
+    setState(() {
+      _qnaSearchQuery = _qnaSearchController.text.trim().toLowerCase();
+      _qnaStatusFilter = _qnaStatusDraft;
+    });
+  }
+
+  Future<void> _confirmDeleteQna(AdminRow p) async {
+    final id = _toInt(p['id']);
+    final penanya = _qnaPenanyaName(p);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Pertanyaan'),
+        content: Text(
+          'Yakin ingin menghapus pertanyaan dari "$penanya"? Tindakan ini tidak dapat dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    try {
+      final msg = await widget.apiService.deleteAdminPesan(id);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: _brandTeal),
+      );
+      await _loadDashboardData();
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal menghapus pertanyaan: $e'),
+          backgroundColor: const Color(0xFFDC2626),
+        ),
+      );
+    }
+  }
+
+  Widget _buildQnaSection() {
+    final filtered = _pesanList.where((p) {
+      final answered = _isQnaAnswered(p);
+      if (_qnaStatusFilter == 'baru' && answered) return false;
+      if (_qnaStatusFilter == 'selesai' && !answered) return false;
+
+      if (_qnaSearchQuery.isNotEmpty) {
+        final pertanyaan = (p['pesan'] ?? '').toString().toLowerCase();
+        final hotel = (p['hotel_nama'] ?? '').toString().toLowerCase();
+        final penanya = _qnaPenanyaName(p).toLowerCase();
+        if (!pertanyaan.contains(_qnaSearchQuery) &&
+            !hotel.contains(_qnaSearchQuery) &&
+            !penanya.contains(_qnaSearchQuery)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            const Text(
-              'Pesan & Tanya Hotel',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Georgia',
-                color: _textDark,
-              ),
-            ),
-            _pillButton(
-              label: 'Cetak Rekap Pesan',
-              icon: Icons.print_outlined,
-              onPressed: () => _bukaTautanDialog(
-                'Cetak Rekapitulasi Pesan Tamu',
-                '/admin/laporan/pesan',
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: tabs.map((t) {
-            final (val, label) = t;
-            final isOn = _pesanStatusFilter == val;
-            return ChoiceChip(
-              label: Text(label),
-              selected: isOn,
-              selectedColor: _brandTeal,
-              backgroundColor: Colors.white,
-              labelStyle: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isOn ? Colors.white : _textDark,
-              ),
-              onSelected: (_) => setState(() => _pesanStatusFilter = val),
-            );
-          }).toList(),
+        const Text(
+          'Pertanyaan & Jawaban (QnA) Terkini',
+          style: TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'Georgia',
+            color: _textDark,
+          ),
         ),
         const SizedBox(height: 18),
+        _whitePanel(
+          padding: const EdgeInsets.all(18),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isCompact = constraints.maxWidth < 680;
+              final searchField = TextField(
+                controller: _qnaSearchController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _applyQnaFilter(),
+                decoration: InputDecoration(
+                  labelText: 'Cari pertanyaan / hotel / penanya',
+                  hintText: 'Kata kunci...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  isDense: true,
+                ),
+              );
+              final statusDropdown = DropdownButtonFormField<String>(
+                initialValue: _qnaStatusDraft,
+                decoration: InputDecoration(
+                  labelText: 'Status',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  isDense: true,
+                ),
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('Semua')),
+                  DropdownMenuItem(value: 'baru', child: Text('Belum Dijawab')),
+                  DropdownMenuItem(
+                    value: 'selesai',
+                    child: Text('Sudah Dijawab'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) {
+                    setState(() => _qnaStatusDraft = val);
+                  }
+                },
+              );
+              final applyButton = FilledButton(
+                onPressed: _applyQnaFilter,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _sidebarBg,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 15,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text(
+                  'Terapkan',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              );
+
+              if (isCompact) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    searchField,
+                    const SizedBox(height: 12),
+                    statusDropdown,
+                    const SizedBox(height: 12),
+                    applyButton,
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(flex: 3, child: searchField),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 2, child: statusDropdown),
+                  const SizedBox(width: 12),
+                  applyButton,
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Menampilkan ${filtered.length} dari ${_pesanList.length} pertanyaan (diurutkan dari yang terbaru).',
+          style: const TextStyle(fontSize: 13, color: _textMuted),
+        ),
+        const SizedBox(height: 16),
         if (filtered.isEmpty)
           _whitePanel(
             child: const Text(
-              'Tidak ada pesan.',
+              'Tidak ada pertanyaan QnA yang sesuai filter.',
               style: TextStyle(color: _textMuted),
             ),
           )
         else
-          ...filtered.map((p) => _buildPesanCard(p)),
+          ...filtered.map((p) => _buildQnaCard(p)),
       ],
     );
   }
 
-  Widget _buildPesanCard(AdminRow p) {
+  Widget _buildQnaCard(AdminRow p) {
     final replyCtrl = TextEditingController(
       text: (p['balasan_admin'] ?? '').toString(),
     );
-    String selectedStatus = (p['status'] ?? 'baru').toString();
+    final penanya = _qnaPenanyaName(p);
+    final hotel = (p['hotel_nama'] ?? '-').toString();
+    final tanggal = (p['created_at'] ?? '-').toString();
+    final pertanyaan = (p['pesan'] ?? '(tanpa pertanyaan)').toString();
+    final existingReply = (p['balasan_admin'] ?? '').toString().trim();
+    final answered = _isQnaAnswered(p);
+    bool isSending = false;
 
     return StatefulBuilder(
       builder: (context, setCardState) {
+        Future<void> submitReply() async {
+          final text = replyCtrl.text.trim();
+          if (text.isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Jawaban admin tidak boleh kosong.'),
+                backgroundColor: Color(0xFFDC2626),
+              ),
+            );
+            return;
+          }
+          setCardState(() => isSending = true);
+          final messenger = ScaffoldMessenger.of(context);
+          try {
+            final msg = await widget.apiService.updateAdminPesan(
+              id: _toInt(p['id']),
+              status: 'selesai',
+              balasanAdmin: text,
+            );
+            if (!mounted) return;
+            messenger.showSnackBar(
+              SnackBar(content: Text(msg), backgroundColor: _brandTeal),
+            );
+            await _loadDashboardData();
+          } catch (e) {
+            if (!mounted) return;
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text('Gagal mengirim jawaban: $e'),
+                backgroundColor: const Color(0xFFDC2626),
+              ),
+            );
+          } finally {
+            if (mounted) {
+              setCardState(() => isSending = false);
+            }
+          }
+        }
+
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: _whitePanel(
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${p['nama']} · ${p['email'] ?? 'tanpa email'}',
+                            penanya,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                              fontSize: 15.5,
+                              color: _textDark,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Tujuan: ${p['hotel_nama']} · ${p['created_at']}',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: _textMuted,
-                            ),
-                          ),
+                          _qnaStatusBadge(answered),
                         ],
                       ),
                     ),
-                    _statusChip(selectedStatus),
+                    TextButton(
+                      onPressed: () => _confirmDeleteQna(p),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                      ),
+                      child: const Text(
+                        'Hapus',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _pageBg,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: const TextStyle(fontSize: 13, color: _textMuted),
                     children: [
-                      const Text(
-                        'Pertanyaan / Pesan Tamu:',
-                        style: TextStyle(
-                          fontSize: 12,
+                      const TextSpan(text: 'di '),
+                      TextSpan(
+                        text: hotel,
+                        style: const TextStyle(
                           fontWeight: FontWeight.w700,
-                          color: _textMuted,
+                          color: _sidebarBg,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text((p['pesan'] ?? '(tanpa pesan)').toString()),
+                      TextSpan(text: ' · $tanggal'),
                     ],
                   ),
                 ),
-                const Divider(height: 22),
-                const Text(
-                  'Balasan Pengelola / Catatan Admin:',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: replyCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    hintText: 'Tulis balasan untuk tamu ini (mis: Kamar tersedia, silakan konfirmasi ke WA...)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
+                const SizedBox(height: 12),
+                Text.rich(
+                  TextSpan(
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: _textDark,
+                      height: 1.45,
                     ),
-                    isDense: true,
+                    children: [
+                      const TextSpan(
+                        text: 'Pertanyaan: ',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: pertanyaan),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    DropdownButton<String>(
-                      value:
-                          [
-                            'baru',
-                            'diproses',
-                            'selesai',
-                          ].contains(selectedStatus)
-                          ? selectedStatus
-                          : 'baru',
-                      items: const [
-                        DropdownMenuItem(value: 'baru', child: Text('Baru')),
-                        DropdownMenuItem(
-                          value: 'diproses',
-                          child: Text('Diproses'),
+                if (existingReply.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Jawaban Admin:',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF166534),
+                          ),
                         ),
-                        DropdownMenuItem(
-                          value: 'selesai',
-                          child: Text('Selesai'),
+                        const SizedBox(height: 4),
+                        Text(
+                          existingReply,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: _textDark,
+                          ),
                         ),
                       ],
-                      onChanged: (val) {
-                        if (val != null) {
-                          setCardState(() => selectedStatus = val);
-                        }
-                      },
                     ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: () async {
-                        final id = _toInt(p['id']);
-                        final msg = await widget.apiService.updateAdminPesan(
-                          id: id,
-                          status: selectedStatus,
-                          balasanAdmin: replyCtrl.text,
-                        );
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(msg),
-                            backgroundColor: _brandTeal,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: replyCtrl,
+                        decoration: InputDecoration(
+                          hintText:
+                              'Tulis jawaban admin untuk pertanyaan ini...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                        );
-                        await _loadDashboardData();
-                      },
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: isSending ? null : submitReply,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB45309),
+                        backgroundColor: _sidebarBg,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
                         shape: const StadiumBorder(),
                       ),
-                      child: const Text('Simpan & Balas'),
+                      child: isSending
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Kirim Jawaban',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
                     ),
                   ],
                 ),
@@ -1290,27 +1604,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ),
       child: child,
-    );
-  }
-
-  Widget _pillButton({
-    required String label,
-    required IconData icon,
-    required VoidCallback onPressed,
-  }) {
-    return FilledButton.icon(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: _brandTeal,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        shape: const StadiumBorder(),
-      ),
-      icon: Icon(icon, size: 17),
-      label: Text(
-        label,
-        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-      ),
     );
   }
 

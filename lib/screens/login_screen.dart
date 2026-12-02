@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../config/api_config.dart';
 import '../models/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/auth_session.dart';
@@ -24,25 +25,16 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  late final TextEditingController _baseUrlController;
 
   bool _isLoading = false;
   bool _obscurePassword = true;
-  bool _showServerSettings = false;
   String? _errorBanner;
   Map<String, List<String>> _fieldErrors = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _baseUrlController = TextEditingController(text: widget.session.baseUrl);
-  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _baseUrlController.dispose();
     super.dispose();
   }
 
@@ -56,7 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
     try {
-      await widget.session.setBaseUrl(_baseUrlController.text);
+      await widget.session.setBaseUrl(ApiConfig.defaultBaseUrl);
       await widget.apiService.login(
         email: _emailController.text,
         password: _passwordController.text,
@@ -376,7 +368,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           GestureDetector(
                             onTap: () {
                               widget.session.setBaseUrl(
-                                _baseUrlController.text,
+                                ApiConfig.defaultBaseUrl,
                               );
                               Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -398,53 +390,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-
-                      const SizedBox(height: 16),
-                      const Divider(height: 1, color: Color(0xFFE7E5E4)),
-                      const SizedBox(height: 8),
-
-                      // Pengaturan URL Server API (untuk kebutuhan demo)
-                      TextButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            _showServerSettings = !_showServerSettings;
-                          });
-                        },
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF78716C),
-                        ),
-                        icon: const Icon(Icons.dns_outlined, size: 17),
-                        label: Text(
-                          _showServerSettings
-                              ? 'Sembunyikan URL Server API'
-                              : 'Atur URL Server API',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                      ),
-                      if (_showServerSettings) ...[
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _baseUrlController,
-                          keyboardType: TextInputType.url,
-                          decoration:
-                              _inputDecoration(
-                                hint: 'https://.../api/v1',
-                              ).copyWith(
-                                labelText: 'Base URL Web API',
-                                prefixIcon: const Icon(Icons.link, size: 18),
-                              ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Base URL tidak boleh kosong';
-                            }
-                            if (!value.startsWith('http://') &&
-                                !value.startsWith('https://')) {
-                              return 'Harus diawali http:// atau https://';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
                     ],
                   ),
                 ),
