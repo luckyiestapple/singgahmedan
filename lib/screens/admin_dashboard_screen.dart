@@ -139,7 +139,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ? data['kuliner_info'] as Map<String, dynamic>
           : <String, dynamic>{};
 
-      final rawPesan = (data['pesan'] as List?) ?? [];
+      final hasPesanList = data['pesan'] is List;
+      final parsedPesan = hasPesanList
+          ? (data['pesan'] as List).whereType<AdminRow>().toList()
+          : <AdminRow>[];
       final rawUlasan = (data['ulasan'] as List?) ?? [];
       final rawPengguna = (data['pengguna'] as List?) ?? [];
       final rawKuliner = (data['kuliner'] as List?) ?? [];
@@ -147,8 +150,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         _countHotel = _toInt(counts['hotel']);
         _countGeo = _toInt(counts['geo']);
-        _countPesan = _toInt(counts['pesan']);
-        _countPesanBaru = _toInt(counts['pesanBaru']);
+        _pesanList = parsedPesan;
+        _countPesan = hasPesanList ? parsedPesan.length : _toInt(counts['pesan']);
+        _countPesanBaru = hasPesanList
+            ? parsedPesan.where((p) => !_isQnaAnswered(p)).length
+            : _toInt(counts['pesanBaru']);
         _countUlasan = _toInt(counts['ulasan']);
         _countPengguna = _toInt(counts['pengguna']);
         _countKuliner = _toInt(counts['kuliner']);
@@ -159,7 +165,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ? syncRaw
             : 'belum pernah';
 
-        _pesanList = rawPesan.whereType<AdminRow>().toList();
         _ulasanList = rawUlasan.whereType<AdminRow>().toList();
         _penggunaList = rawPengguna.whereType<AdminRow>().toList();
         _kulinerList = rawKuliner
