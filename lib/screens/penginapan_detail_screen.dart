@@ -60,8 +60,10 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
     final f = (raw ?? '').trim();
     if (f.isEmpty) return null;
     if (f.startsWith('http://') || f.startsWith('https://')) return f;
-    final base = widget.apiService.session.baseUrl
-        .replaceFirst(RegExp(r'/api(/v1)?$'), '');
+    final base = widget.apiService.session.baseUrl.replaceFirst(
+      RegExp(r'/api(/v1)?$'),
+      '',
+    );
     final path = f.startsWith('/') ? f : '/$f';
     return '$base$path';
   }
@@ -108,13 +110,23 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
           jawaban: ctrl.text,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(msg)));
         }
         await _loadSocialData();
       } on ApiException catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          );
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Gagal mengirim jawaban.'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }
@@ -349,7 +361,9 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
                             Expanded(
                               child: Text(
                                 (r['penulis'] ?? 'Pengunjung').toString(),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             Text('★ ${r['rating'] ?? 5}'),
@@ -399,11 +413,15 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
                             Expanded(
                               child: Text(
                                 (q['nama'] ?? 'Pengunjung').toString(),
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                             TextButton(
-                              onPressed: qId > 0 ? () => _jawabPertanyaan(qId) : null,
+                              onPressed: qId > 0
+                                  ? () => _jawabPertanyaan(qId)
+                                  : null,
                               child: const Text('Jawab'),
                             ),
                           ],

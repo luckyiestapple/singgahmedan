@@ -4,12 +4,17 @@ import 'kuliner_model.dart';
 /// oleh App 2 (Flutter), terintegrasi dengan data Kuliner.
 class PenginapanModel {
   final int id;
+  final int? peringkat;
   final String namaPenginapan;
   final String kecamatan;
   final String sarapan;
   final double? latitude;
   final double? longitude;
+  final double? rating;
+  final int? jumlahUlasan;
   final String? foto;
+  final String? fotoFasilitas;
+  final String? tripadvisorUrl;
   final String tipe;
   final String alamat;
   final int hargaPerMalam;
@@ -29,12 +34,17 @@ class PenginapanModel {
 
   const PenginapanModel({
     required this.id,
+    this.peringkat,
     required this.namaPenginapan,
     this.kecamatan = 'Medan Kota',
     this.sarapan = 'Tidak',
     this.latitude,
     this.longitude,
+    this.rating,
+    this.jumlahUlasan,
     this.foto,
+    this.fotoFasilitas,
+    this.tripadvisorUrl,
     this.tipe = 'Hotel',
     required this.alamat,
     this.hargaPerMalam = 0,
@@ -63,10 +73,14 @@ class PenginapanModel {
     final rawKecamatan = (json['kecamatan'] ?? '').toString().trim();
     final rawSarapan = (json['sarapan'] ?? '').toString().trim();
     final rawFoto = json['foto']?.toString().trim();
+    final rawFotoFasilitas = json['foto_fasilitas']?.toString().trim();
+    final rawTripadvisor =
+        (json['tripadvisor_url'] ?? json['link_tripadvisor'])?.toString().trim();
     final rawUpdatedAt = json['updated_at']?.toString().trim();
 
     return PenginapanModel(
       id: _toInt(json['id']),
+      peringkat: json['peringkat'] == null ? null : _toInt(json['peringkat']),
       namaPenginapan:
           (json['nama_penginapan'] ?? json['nama'] ?? json['name'] ?? '')
               .toString(),
@@ -78,7 +92,17 @@ class PenginapanModel {
           : 'Tidak',
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
+      rating: _toDouble(json['rating']),
+      jumlahUlasan: json['jumlah_ulasan'] == null
+          ? null
+          : _toInt(json['jumlah_ulasan']),
       foto: (rawFoto == null || rawFoto.isEmpty) ? null : rawFoto,
+      fotoFasilitas: (rawFotoFasilitas == null || rawFotoFasilitas.isEmpty)
+          ? null
+          : rawFotoFasilitas,
+      tripadvisorUrl: (rawTripadvisor == null || rawTripadvisor.isEmpty)
+          ? null
+          : rawTripadvisor,
       tipe: (json['tipe'] ?? json['kategori'] ?? 'Hotel').toString(),
       alamat: (json['alamat'] ?? '').toString(),
       hargaPerMalam: _toInt(json['harga_per_malam'] ?? json['harga'] ?? 0),
@@ -99,9 +123,10 @@ class PenginapanModel {
     );
   }
 
-  /// Payload untuk Create (POST) dan Update (PUT) sesuai API CI4 Hotels.
+  /// Payload untuk Create (POST) dan Update (PUT) sesuai API CI4 Hotels & `data/schema.sql`.
   Map<String, dynamic> toPayload({bool includeVersion = true}) {
     return {
+      if (peringkat != null && peringkat! > 0) 'peringkat': peringkat,
       'nama': namaPenginapan,
       'kecamatan': kecamatan,
       'alamat': alamat,
@@ -109,6 +134,7 @@ class PenginapanModel {
       'latitude': latitude,
       'longitude': longitude,
       'foto': foto,
+      if (tripadvisorUrl != null) 'link_tripadvisor': tripadvisorUrl,
       if (includeVersion && updatedAt != null)
         'updated_at': updatedAtRaw ?? updatedAt!.toIso8601String(),
     };
@@ -116,12 +142,17 @@ class PenginapanModel {
 
   PenginapanModel copyWith({
     int? id,
+    int? peringkat,
     String? namaPenginapan,
     String? kecamatan,
     String? sarapan,
     double? latitude,
     double? longitude,
+    double? rating,
+    int? jumlahUlasan,
     String? foto,
+    String? fotoFasilitas,
+    String? tripadvisorUrl,
     String? tipe,
     String? alamat,
     int? hargaPerMalam,
@@ -141,12 +172,17 @@ class PenginapanModel {
   }) {
     return PenginapanModel(
       id: id ?? this.id,
+      peringkat: peringkat ?? this.peringkat,
       namaPenginapan: namaPenginapan ?? this.namaPenginapan,
       kecamatan: kecamatan ?? this.kecamatan,
       sarapan: sarapan ?? this.sarapan,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      rating: rating ?? this.rating,
+      jumlahUlasan: jumlahUlasan ?? this.jumlahUlasan,
       foto: foto ?? this.foto,
+      fotoFasilitas: fotoFasilitas ?? this.fotoFasilitas,
+      tripadvisorUrl: tripadvisorUrl ?? this.tripadvisorUrl,
       tipe: tipe ?? this.tipe,
       alamat: alamat ?? this.alamat,
       hargaPerMalam: hargaPerMalam ?? this.hargaPerMalam,

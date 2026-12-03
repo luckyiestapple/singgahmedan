@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../config/api_config.dart';
 import '../models/api_exception.dart';
 import '../models/penginapan_model.dart';
 import '../services/api_service.dart';
@@ -25,13 +26,16 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _namaController;
+  late final TextEditingController _peringkatController;
   late final TextEditingController _kecamatanController;
   late final TextEditingController _alamatController;
   late final TextEditingController _latitudeController;
   late final TextEditingController _longitudeController;
   late final TextEditingController _fotoController;
+  late final TextEditingController _tripadvisorController;
 
   String _selectedSarapan = 'Tidak';
+  List<String> _kecamatanOptions = ApiConfig.kecamatanDefaults;
   int _currentVersion = 1;
   DateTime? _currentUpdatedAt;
   String? _currentUpdatedAtRaw;
@@ -41,13 +45,18 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
   String? _errorBanner;
   Map<String, List<String>> _fieldErrors = {};
 
-  static const _sarapanOptions = ['Tidak', 'Ya', 'All-in'];
+  static const _sarapanOptions = ApiConfig.sarapanOptions;
 
   @override
   void initState() {
     super.initState();
     final data = widget.initialData;
     _namaController = TextEditingController(text: data?.namaPenginapan ?? '');
+    _peringkatController = TextEditingController(
+      text: data?.peringkat != null && data!.peringkat! > 0
+          ? data.peringkat.toString()
+          : '',
+    );
     _kecamatanController = TextEditingController(
       text: data?.kecamatan ?? 'Medan Kota',
     );
@@ -59,20 +68,40 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
       text: data?.longitude?.toString() ?? '',
     );
     _fotoController = TextEditingController(text: data?.foto ?? '');
+    _tripadvisorController = TextEditingController(
+      text: data?.tripadvisorUrl ?? '',
+    );
 
+    _loadKecamatanOptions();
     if (data != null) {
       _applyModelToState(data);
       _loadLatestDetail();
     }
   }
 
+  Future<void> _loadKecamatanOptions() async {
+    try {
+      final list = await widget.apiService.fetchKecamatan();
+      if (!mounted || list.isEmpty) return;
+      final merged = <String>{...list, ...ApiConfig.kecamatanDefaults}.toList();
+      setState(() => _kecamatanOptions = merged);
+    } catch (_) {
+      // Tetap gunakan daftar default dari dataset hotels_rows_bersih.csv.
+    }
+  }
+
   void _applyModelToState(PenginapanModel data) {
     _namaController.text = data.namaPenginapan;
+    _peringkatController.text =
+        data.peringkat != null && data.peringkat! > 0
+        ? data.peringkat.toString()
+        : '';
     _kecamatanController.text = data.kecamatan;
     _alamatController.text = data.alamat;
     _latitudeController.text = data.latitude?.toString() ?? '';
     _longitudeController.text = data.longitude?.toString() ?? '';
     _fotoController.text = data.foto ?? '';
+    _tripadvisorController.text = data.tripadvisorUrl ?? '';
 
     _selectedSarapan = _sarapanOptions.contains(data.sarapan)
         ? data.sarapan
@@ -85,11 +114,13 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
   @override
   void dispose() {
     _namaController.dispose();
+    _peringkatController.dispose();
     _kecamatanController.dispose();
     _alamatController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
     _fotoController.dispose();
+    _tripadvisorController.dispose();
     super.dispose();
   }
 
@@ -140,12 +171,15 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
+    final peringkatText = _peringkatController.text.trim();
     final latText = _latitudeController.text.trim();
     final lngText = _longitudeController.text.trim();
     final fotoText = _fotoController.text.trim();
+    final tripadvisorText = _tripadvisorController.text.trim();
 
     final payload = PenginapanModel(
       id: widget.initialData?.id ?? 0,
+      peringkat: peringkatText.isEmpty ? null : int.tryParse(peringkatText),
       namaPenginapan: _namaController.text.trim(),
       kecamatan: _kecamatanController.text.trim(),
       sarapan: _selectedSarapan,
@@ -153,6 +187,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
       latitude: latText.isEmpty ? null : double.tryParse(latText),
       longitude: lngText.isEmpty ? null : double.tryParse(lngText),
       foto: fotoText.isEmpty ? null : fotoText,
+      tripadvisorUrl: tripadvisorText.isEmpty ? null : tripadvisorText,
       version: _currentVersion,
       updatedAt: _currentUpdatedAt,
       updatedAtRaw: _currentUpdatedAtRaw,
@@ -230,9 +265,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.isEdit
-              ? 'Update Hotel (v$_currentVersion)'
-              : 'Tambah Hotel',
+          widget.isEdit ? 'Update Hotel (v$_currentVersion)' : 'Tambah Hotel',
         ),
       ),
       body: _loadingInitial
@@ -279,12 +312,47 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
+                    controller: _peringkatController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Peringkat (opsional)',
+                      hintText: 'Contoh: 1',
+                      border: const OutlineInputBorder(),
+                      errorText: _serverError('peringkat'),
+                    ),
+                    validator: (v) {
+                      final trimmed = (v ?? '').trim();
+                      if (trimmed.isEmpty) return null;
+                      final parsed = int.tryParse(trimmed);
+                      if (parsed == null || parsed < 1) {
+                        return 'Peringkat harus angka minimal 1';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
                     controller: _kecamatanController,
                     decoration: InputDecoration(
                       labelText: 'Kecamatan *',
                       hintText: 'Contoh: Medan Kota',
                       border: const OutlineInputBorder(),
                       errorText: _serverError('kecamatan'),
+                      suffixIcon: PopupMenuButton<String>(
+                        tooltip: 'Pilih kecamatan',
+                        icon: const Icon(Icons.arrow_drop_down),
+                        onSelected: (val) {
+                          setState(() => _kecamatanController.text = val);
+                        },
+                        itemBuilder: (_) => _kecamatanOptions
+                            .map(
+                              (k) => PopupMenuItem<String>(
+                                value: k,
+                                child: Text(k),
+                              ),
+                            )
+                            .toList(),
+                      ),
                     ),
                     validator: (v) => (v == null || v.trim().isEmpty)
                         ? 'Kecamatan wajib diisi'
@@ -292,6 +360,7 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                   ),
                   const SizedBox(height: 14),
                   DropdownButtonFormField<String>(
+                    key: ValueKey('sarapan_$_selectedSarapan'),
                     initialValue: _selectedSarapan,
                     decoration: InputDecoration(
                       labelText: 'Sarapan *',
@@ -384,6 +453,35 @@ class _PenginapanFormScreenState extends State<PenginapanFormScreen> {
                       border: const OutlineInputBorder(),
                       errorText: _serverError('foto'),
                     ),
+                    validator: (v) {
+                      final trimmed = (v ?? '').trim();
+                      if (trimmed.isEmpty) return null;
+                      if (!RegExp(r'^https?://', caseSensitive: false)
+                          .hasMatch(trimmed)) {
+                        return 'URL foto harus diawali http:// atau https://';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _tripadvisorController,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: 'Link TripAdvisor (opsional)',
+                      hintText: 'https://www.tripadvisor.co.id/...',
+                      border: const OutlineInputBorder(),
+                      errorText: _serverError('link_tripadvisor', 'tripadvisor_url'),
+                    ),
+                    validator: (v) {
+                      final trimmed = (v ?? '').trim();
+                      if (trimmed.isEmpty) return null;
+                      if (!RegExp(r'^https?://', caseSensitive: false)
+                          .hasMatch(trimmed)) {
+                        return 'Link TripAdvisor harus diawali http:// atau https://';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 24),
                   FilledButton.icon(

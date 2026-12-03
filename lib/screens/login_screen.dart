@@ -48,7 +48,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
     try {
-      await widget.session.setBaseUrl(ApiConfig.defaultBaseUrl);
       await widget.apiService.login(
         email: _emailController.text,
         password: _passwordController.text,
@@ -105,7 +104,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (dialogError != null) ...[
                     Text(
                       dialogError!,
-                      style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5),
+                      style: const TextStyle(
+                        color: Color(0xFFDC2626),
+                        fontSize: 12.5,
+                      ),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -117,8 +119,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    validator: (v) =>
-                        (v == null || !v.contains('@')) ? 'Email tidak valid.' : null,
+                    validator: (v) => (v == null || !v.contains('@'))
+                        ? 'Email tidak valid.'
+                        : null,
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
@@ -128,7 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       final now = DateTime.now();
                       final picked = await showDatePicker(
                         context: ctx,
-                        initialDate: DateTime(now.year - 20, now.month, now.day),
+                        initialDate: DateTime(
+                          now.year - 20,
+                          now.month,
+                          now.day,
+                        ),
                         firstDate: DateTime(1930),
                         lastDate: now,
                       );
@@ -144,8 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       isDense: true,
                       suffixIcon: Icon(Icons.calendar_today, size: 18),
                     ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Tanggal lahir wajib diisi.' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Tanggal lahir wajib diisi.'
+                        : null,
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
@@ -169,8 +177,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
-                    validator: (v) =>
-                        (v != pwCtrl.text) ? 'Konfirmasi password tidak sama.' : null,
+                    validator: (v) => (v != pwCtrl.text)
+                        ? 'Konfirmasi password tidak sama.'
+                        : null,
                   ),
                 ],
               ),
@@ -229,7 +238,8 @@ class _LoginScreenState extends State<LoginScreen> {
     pw2Ctrl.dispose();
 
     if (result != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result)));
     }
   }
 
@@ -506,9 +516,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           GestureDetector(
                             onTap: () {
-                              widget.session.setBaseUrl(
-                                ApiConfig.defaultBaseUrl,
-                              );
                               Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => RegisterScreen(
@@ -524,6 +531,55 @@ class _LoginScreenState extends State<LoginScreen> {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
                                 color: primaryTeal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1, color: Color(0xFFE7E5E4)),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            widget.session.baseUrl == ApiConfig.localBaseUrl
+                                ? 'Server: Lokal (127.0.0.1:8080)'
+                                : 'Server: Ngrok',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF78716C),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: _isLoading
+                                ? null
+                                : () async {
+                                    final nextUrl =
+                                        widget.session.baseUrl ==
+                                            ApiConfig.localBaseUrl
+                                        ? ApiConfig.defaultBaseUrl
+                                        : ApiConfig.localBaseUrl;
+                                    await widget.session.setBaseUrl(nextUrl);
+                                    if (mounted) setState(() {});
+                                  },
+                            style: TextButton.styleFrom(
+                              foregroundColor: primaryTeal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              widget.session.baseUrl == ApiConfig.localBaseUrl
+                                  ? 'Pakai Ngrok'
+                                  : 'Pakai Server Lokal',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),

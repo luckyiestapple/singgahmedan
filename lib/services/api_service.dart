@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -655,7 +656,69 @@ class ApiService {
         .toString();
   }
 
+  String _localFallbackUrl() {
+    if (kIsWeb) return ApiConfig.localBaseUrl;
+    if (Platform.isAndroid) return ApiConfig.androidLocalBaseUrl;
+    return ApiConfig.localBaseUrl;
+  }
+
+  bool _isNgrokOfflineResponse(http.Response response) {
+    return response.statusCode >= 400 &&
+        response.body.contains('ERR_NGROK');
+  }
+
   Future<http.Response> _send(Future<http.Response> Function() request) async {
+    try {
+      final response = await request().timeout(ApiConfig.requestTimeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response;
+      }
+      if (_isNgrokOfflineResponse(response)) {
+        return await _retryWithLocalFallback(
+          request,
+          fallbackReason:
+              'Server ngrok sedang offline. Pastikan server lokal atau ngrok aktif.',
+        );
+      }
+      throw _parseError(response);
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        await session.clearSession();
+      }
+      rethrow;
+    } on SocketException {
+      return await _retryWithLocalFallback(
+        request,
+        fallbackReason:
+            'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
+      );
+    } on TimeoutException {
+      return await _retryWithLocalFallback(
+        request,
+        fallbackReason: 'Koneksi ke server API timeout. Silakan coba lagi.',
+        statusCode: 408,
+      );
+    } on http.ClientException {
+      return await _retryWithLocalFallback(
+        request,
+        fallbackReason:
+            'Gagal mengirim permintaan ke server API (${session.baseUrl}). Pastikan server backend aktif.',
+      );
+    }
+  }
+
+  Future<http.Response> _retryWithLocalFallback(
+    Future<http.Response> Function() request, {
+    required String fallbackReason,
+    int statusCode = 0,
+  }) async {
+    final prevUrl = session.baseUrl;
+    final fallbackUrl = _localFallbackUrl();
+    if (prevUrl == fallbackUrl) {
+      throw ApiException(statusCode: statusCode, message: fallbackReason);
+    }
+
+    await session.setBaseUrl(fallbackUrl);
     try {
       final response = await request().timeout(ApiConfig.requestTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -667,21 +730,9 @@ class ApiService {
         await session.clearSession();
       }
       rethrow;
-    } on SocketException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
-      );
-    } on TimeoutException {
-      throw const ApiException(
-        statusCode: 408,
-        message: 'Koneksi ke server API timeout. Silakan coba lagi.',
-      );
-    } on http.ClientException {
-      throw const ApiException(
-        statusCode: 0,
-        message: 'Gagal mengirim permintaan ke server API.',
-      );
+    } catch (_) {
+      await session.setBaseUrl(prevUrl);
+      throw ApiException(statusCode: statusCode, message: fallbackReason);
     }
   }
 

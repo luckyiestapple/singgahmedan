@@ -10,6 +10,34 @@ class ApiConfig {
   static const String defaultBaseUrl =
       'https://snooze-study-gravy.ngrok-free.dev/api/v1';
 
+  static const String localBaseUrl = 'http://127.0.0.1:8080/api/v1';
+
+  static const String androidLocalBaseUrl = 'http://10.0.2.2:8080/api/v1';
+
+  /// Opsi sarapan sesuai constraint `chk_hotels_sarapan` di `data/schema.sql`.
+  static const List<String> sarapanOptions = ['Tidak', 'Ya', 'All-in'];
+
+  /// Daftar kecamatan dari dataset `data/hotels_rows_bersih.csv`.
+  static const List<String> kecamatanDefaults = [
+    'Medan Kota',
+    'Medan Sunggal',
+    'Medan Petisah',
+    'Medan Selayang',
+    'Medan Baru',
+    'Medan Timur',
+    'Medan Barat',
+    'Medan Helvetia',
+    'Medan Maimun',
+    'Medan Polonia',
+    'Beringin',
+    'Namo Rambe',
+    'Medan Amplas',
+    'Medan Area',
+    'Deli Tua',
+    'Percut Sei Tuan',
+    'Batang Serangan',
+  ];
+
   static const Duration requestTimeout = Duration(seconds: 20);
 
   static const String loginEndpoint = '/auth/login';
