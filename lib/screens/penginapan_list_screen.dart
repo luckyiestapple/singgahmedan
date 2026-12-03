@@ -169,7 +169,6 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
   static const Color _pageBg = Color(0xFFF6F3EC);
   static const Color _brandDark = Color(0xFF0E4740);
   static const Color _brandTeal = Color(0xFF14534B);
-  static const Color _accentGold = Color(0xFFD9A84E);
   static const Color _textDark = Color(0xFF182421);
   static const Color _textMuted = Color(0xFF6B7280);
   static const Color _borderSoft = Color(0xFFE6E1D6);
