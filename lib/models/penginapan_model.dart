@@ -31,6 +31,15 @@ class PenginapanModel {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final String? updatedAtRaw;
+  final double? jarakKm;
+
+  String? get displayJarak {
+    if (jarakKm == null) return null;
+    if (jarakKm! < 1.0) {
+      return '${(jarakKm! * 1000).round()} m';
+    }
+    return '${jarakKm!.toStringAsFixed(1)} km';
+  }
 
   const PenginapanModel({
     required this.id,
@@ -61,6 +70,7 @@ class PenginapanModel {
     this.createdAt,
     this.updatedAt,
     this.updatedAtRaw,
+    this.jarakKm,
   });
 
   factory PenginapanModel.fromJson(Map<String, dynamic> json) {
@@ -72,6 +82,13 @@ class PenginapanModel {
     final rawKulinerId = json['kuliner_id'] ?? parsedKuliner?.id;
     final rawKecamatan = (json['kecamatan'] ?? '').toString().trim();
     final rawSarapan = (json['sarapan'] ?? '').toString().trim();
+    final sarapanLower = rawSarapan.toLowerCase();
+    final normalizedSarapan = switch (sarapanLower) {
+      'ya' => 'Ya',
+      'all-in' => 'All-in',
+      'tidak' => 'Tidak',
+      _ => rawSarapan.isNotEmpty ? rawSarapan : 'Tidak',
+    };
     final rawFoto = json['foto']?.toString().trim();
     final rawFotoFasilitas = json['foto_fasilitas']?.toString().trim();
     final rawTripadvisor =
@@ -85,11 +102,7 @@ class PenginapanModel {
           (json['nama_penginapan'] ?? json['nama'] ?? json['name'] ?? '')
               .toString(),
       kecamatan: rawKecamatan.isEmpty ? 'Medan Kota' : rawKecamatan,
-      sarapan: (rawSarapan == 'Tidak' ||
-              rawSarapan == 'Ya' ||
-              rawSarapan == 'All-in')
-          ? rawSarapan
-          : 'Tidak',
+      sarapan: normalizedSarapan,
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
       rating: _toDouble(json['rating']),
@@ -120,6 +133,7 @@ class PenginapanModel {
       updatedAt: _toDateTime(json['updated_at']),
       updatedAtRaw:
           (rawUpdatedAt == null || rawUpdatedAt.isEmpty) ? null : rawUpdatedAt,
+      jarakKm: _toDouble(json['jarak_km'] ?? json['jarak']),
     );
   }
 
@@ -169,6 +183,7 @@ class PenginapanModel {
     DateTime? createdAt,
     DateTime? updatedAt,
     String? updatedAtRaw,
+    double? jarakKm,
   }) {
     return PenginapanModel(
       id: id ?? this.id,
@@ -199,6 +214,7 @@ class PenginapanModel {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedAtRaw: updatedAtRaw ?? this.updatedAtRaw,
+      jarakKm: jarakKm ?? this.jarakKm,
     );
   }
 

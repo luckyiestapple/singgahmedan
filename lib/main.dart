@@ -36,11 +36,27 @@ class _SinggahMedanAppState extends State<SinggahMedanApp> {
       listenable: _session,
       builder: (context, _) {
         return MaterialApp(
-          title: 'SinggahMedan - App 2',
+          title: 'Singgah Medan',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF0F766E),
+              seedColor: const Color(0xFF14534B),
+              surface: const Color(0xFFF6F3EC),
+            ),
+            scaffoldBackgroundColor: const Color(0xFFF6F3EC),
+            navigationBarTheme: NavigationBarThemeData(
+              backgroundColor: Colors.white,
+              indicatorColor: const Color(0xFF14534B).withValues(alpha: 0.14),
+              labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                final selected = states.contains(WidgetState.selected);
+                return TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected
+                      ? const Color(0xFF14534B)
+                      : const Color(0xFF6B7280),
+                );
+              }),
             ),
             useMaterial3: true,
           ),

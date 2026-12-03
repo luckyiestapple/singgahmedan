@@ -166,76 +166,150 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
     await widget.apiService.logout();
   }
 
+  static const Color _pageBg = Color(0xFFF6F3EC);
+  static const Color _brandDark = Color(0xFF0E4740);
+  static const Color _brandTeal = Color(0xFF14534B);
+  static const Color _accentGold = Color(0xFFD9A84E);
+  static const Color _textDark = Color(0xFF182421);
+  static const Color _textMuted = Color(0xFF6B7280);
+  static const Color _borderSoft = Color(0xFFE6E1D6);
+
+  String? _resolveFotoUrl(String? raw) {
+    final f = (raw ?? '').trim();
+    if (f.isEmpty) return null;
+    if (f.startsWith('http://') || f.startsWith('https://')) return f;
+    final base = widget.session.baseUrl.replaceFirst(
+      RegExp(r'/api(/v1)?$'),
+      '',
+    );
+    final path = f.startsWith('/') ? f : '/$f';
+    return '$base$path';
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.session.user;
     final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: _pageBg,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: _pageBg,
+        foregroundColor: _brandTeal,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        surfaceTintColor: _pageBg,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: _borderSoft),
+        ),
+        title: Row(
           children: [
-            const Text('SinggahMedan'),
-            if (user != null)
-              Text(
-                '${user.name} (${user.role})',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            Image.asset('logo.png', height: 32, fit: BoxFit.contain),
+            const SizedBox(width: 10),
+            const Text(
+              'Kelola Hotel',
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: _textDark,
               ),
+            ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Muat ulang dari API',
+            tooltip: 'Muat ulang',
             onPressed: _loadData,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
             tooltip: 'Keluar',
             onPressed: _logout,
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
           ),
         ],
       ),
       floatingActionButton: (user?.isAdmin ?? false)
           ? FloatingActionButton.extended(
               onPressed: _openCreateForm,
-              icon: const Icon(Icons.add),
-              label: const Text('Tambah'),
+              backgroundColor: _brandTeal,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                'Tambah Hotel',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _loadData(),
-              decoration: InputDecoration(
-                hintText: 'Cari nama penginapan atau alamat...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          _loadData();
-                        },
-                        icon: const Icon(Icons.clear),
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                isDense: true,
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_brandDark, _brandTeal],
               ),
-              onChanged: (_) => setState(() {}),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _loadData(),
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama penginapan atau alamat...',
+                      hintStyle: const TextStyle(
+                        color: Color(0xFF9CA3AF),
+                        fontSize: 14,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: _brandTeal,
+                      ),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              onPressed: () {
+                                _searchController.clear();
+                                _loadData();
+                              },
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: _textMuted,
+                              ),
+                            )
+                          : null,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 44,
+            height: 40,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -247,6 +321,14 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
                 return ChoiceChip(
                   label: Text(label),
                   selected: selected,
+                  selectedColor: _brandTeal,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(color: selected ? _brandTeal : _borderSoft),
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : _textDark,
+                  ),
                   onSelected: (_) {
                     setState(() => _selectedStatus = value);
                     _loadData();
@@ -258,6 +340,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: RefreshIndicator(
+              color: _brandTeal,
               onRefresh: _loadData,
               child: _buildBody(theme),
             ),
@@ -347,6 +430,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
         final item = _items[index];
         return _PenginapanCard(
           item: item,
+          fotoUrl: _resolveFotoUrl(item.foto),
           isAdmin: isAdmin,
           onTap: () => _openDetail(item),
           onEdit: () => _openEditForm(item),
@@ -359,6 +443,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
 
 class _PenginapanCard extends StatelessWidget {
   final PenginapanModel item;
+  final String? fotoUrl;
   final bool isAdmin;
   final VoidCallback onTap;
   final VoidCallback onEdit;
@@ -366,30 +451,38 @@ class _PenginapanCard extends StatelessWidget {
 
   const _PenginapanCard({
     required this.item,
+    required this.fotoUrl,
     required this.isAdmin,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
   });
 
-  Color _statusColor(String status) {
-    return switch (status.toLowerCase()) {
-      'tersedia' => Colors.green,
-      'penuh' => Colors.orange,
-      'perbaikan' => Colors.red,
-      _ => Colors.blueGrey,
-    };
-  }
+  static const Color _brandTeal = Color(0xFF14534B);
+  static const Color _accentGold = Color(0xFFD9A84E);
+  static const Color _textDark = Color(0xFF182421);
+  static const Color _textMuted = Color(0xFF6B7280);
+  static const Color _borderSoft = Color(0xFFE6E1D6);
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statusColor = _statusColor(item.status);
+    final hasBreakfast = item.sarapan.toLowerCase() != 'tidak';
 
-    return Card(
-      elevation: 1,
-      clipBehavior: Clip.antiAlias,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _borderSoft),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -399,128 +492,201 @@ class _PenginapanCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: fotoUrl != null
+                        ? Image.network(
+                            fotoUrl!,
+                            width: 68,
+                            height: 68,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _thumbPlaceholder(),
+                          )
+                        : _thumbPlaceholder(),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.kecamatan.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _brandTeal,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                            if (item.rating != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 13,
+                                      color: _accentGold,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      item.rating!.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
                         Text(
                           item.namaPenginapan,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${item.tipe} • ${item.alamat}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: _textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.alamat,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: _textMuted,
+                            height: 1.3,
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: statusColor.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Text(
-                      item.status.toUpperCase(),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.bold,
-                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               Wrap(
-                spacing: 12,
+                spacing: 8,
                 runSpacing: 6,
                 children: [
-                  _InfoBadge(
-                    icon: Icons.payments_outlined,
-                    label: '${formatRupiah(item.hargaPerMalam)}/malam',
-                  ),
-                  _InfoBadge(
-                    icon: Icons.bed_outlined,
-                    label:
-                        '${item.kamarTersedia}/${item.jumlahKamar} kamar tersedia',
-                  ),
-                  _InfoBadge(icon: Icons.history, label: 'v${item.version}'),
-                ],
-              ),
-              if (item.kuliner != null) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer.withValues(
-                      alpha: 0.5,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
                     ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.restaurant_menu,
-                        size: 16,
-                        color: theme.colorScheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Kuliner Terintegrasi: ${item.kuliner!.namaKuliner} (${item.kuliner!.kategori})',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSecondaryContainer,
-                            fontWeight: FontWeight.w500,
+                    decoration: BoxDecoration(
+                      color: hasBreakfast
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.free_breakfast_outlined,
+                          size: 13,
+                          color: hasBreakfast
+                              ? const Color(0xFF166534)
+                              : const Color(0xFF4B5563),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Sarapan: ${item.sarapan}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: hasBreakfast
+                                ? const Color(0xFF166534)
+                                : const Color(0xFF4B5563),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-              const Divider(height: 20),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6F3EC),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      'v${item.version}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 18, color: _borderSoft),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
                       'Update: ${formatDateTimeShort(item.updatedAt)}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: const TextStyle(fontSize: 11.5, color: _textMuted),
                     ),
                   ),
                   if (isAdmin) ...[
-                    TextButton.icon(
+                    FilledButton.tonalIcon(
                       onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Update'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _brandTeal.withValues(alpha: 0.12),
+                        foregroundColor: _brandTeal,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text(
+                        'Edit',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 6),
                     IconButton(
                       tooltip: 'Hapus',
                       onPressed: onDelete,
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: theme.colorScheme.error,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: Color(0xFFDC2626),
                       ),
                     ),
                   ],
@@ -532,24 +698,14 @@ class _PenginapanCard extends StatelessWidget {
       ),
     );
   }
-}
 
-class _InfoBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _InfoBadge({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 15, color: theme.colorScheme.primary),
-        const SizedBox(width: 4),
-        Text(label, style: theme.textTheme.bodySmall),
-      ],
+  Widget _thumbPlaceholder() {
+    return Container(
+      width: 68,
+      height: 68,
+      color: _brandTeal.withValues(alpha: 0.1),
+      alignment: Alignment.center,
+      child: const Icon(Icons.hotel_rounded, color: _brandTeal, size: 28),
     );
   }
 }

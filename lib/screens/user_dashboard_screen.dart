@@ -1,5 +1,5 @@
-import 'dart:math' as math;
-
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/api_exception.dart';
@@ -7,7 +7,7 @@ import '../models/kuliner_model.dart';
 import '../models/penginapan_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_session.dart';
-import '../utils/formatters.dart';
+import 'kuliner_detail_screen.dart';
 import 'penginapan_detail_screen.dart';
 
 class UserDashboardScreen extends StatefulWidget {
@@ -25,8 +25,11 @@ class UserDashboardScreen extends StatefulWidget {
 }
 
 class _UserDashboardScreenState extends State<UserDashboardScreen> {
-  static const Color _pageBg = Color(0xFFF4F1EA);
+  static const Color _pageBg = Color(0xFFF6F3EC);
+  static const Color _brandDark = Color(0xFF0E4740);
   static const Color _brandTeal = Color(0xFF14534B);
+  static const Color _accentGold = Color(0xFFD9A84E);
+  static const Color _accentWarm = Color(0xFFB45309);
   static const Color _textDark = Color(0xFF182421);
   static const Color _textMuted = Color(0xFF6B7280);
   static const Color _borderSoft = Color(0xFFE6E1D6);
@@ -42,16 +45,21 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   List<String> _kecamatanList = [];
   String _selectedKecamatan = '';
   String _selectedSarapan = '';
-  String _selectedSort = 'rating';
+  String _selectedSort = 'acak';
   bool _loadingHotels = false;
 
   // Kuliner
   final TextEditingController _kulinerSearchController =
       TextEditingController();
   List<KulinerModel> _kulinerList = [];
+  String _selectedKulinerKategori = '';
 
-  // Peta
+  // Peta Interaktif
+  final MapController _mapController = MapController();
   PenginapanModel? _selectedMapHotel;
+  KulinerModel? _selectedMapKuliner;
+  String _mapFilter = 'semua';
+  double _mapZoom = 12.6;
 
   // Notifikasi
   int _unreadNotifCount = 0;
@@ -141,7 +149,7 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
           search: _searchController.text.trim(),
           kecamatan: _selectedKecamatan,
           sarapan: _selectedSarapan,
-          sort: _selectedSort,
+          sort: _selectedSort == 'acak' ? null : _selectedSort,
         ),
         widget.apiService.fetchKecamatan().catchError((_) => <String>[]),
         widget.apiService.fetchKuliner().catchError((_) => <KulinerModel>[]),
@@ -151,7 +159,12 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
       ]);
 
       final dash = results[0] as Map<String, dynamic>;
-      final hotels = results[1] as List<PenginapanModel>;
+      final hotels = List<PenginapanModel>.from(
+        results[1] as List<PenginapanModel>,
+      );
+      if (_selectedSort == 'acak') {
+        hotels.shuffle();
+      }
       final kecList = results[2] as List<String>;
       final kulList = results[3] as List<KulinerModel>;
       final notifData = results[4] as Map<String, dynamic>;
@@ -223,12 +236,17 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   Future<void> _searchHotels() async {
     setState(() => _loadingHotels = true);
     try {
-      final list = await widget.apiService.fetchPenginapan(
-        search: _searchController.text.trim(),
-        kecamatan: _selectedKecamatan,
-        sarapan: _selectedSarapan,
-        sort: _selectedSort,
+      final list = List<PenginapanModel>.from(
+        await widget.apiService.fetchPenginapan(
+          search: _searchController.text.trim(),
+          kecamatan: _selectedKecamatan,
+          sarapan: _selectedSarapan,
+          sort: _selectedSort == 'acak' ? null : _selectedSort,
+        ),
       );
+      if (_selectedSort == 'acak') {
+        list.shuffle();
+      }
       if (!mounted) return;
       setState(() => _hotels = list);
     } on ApiException catch (e) {
@@ -316,6 +334,17 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
       ),
     );
     await _loadAll();
+  }
+
+  Future<void> _openKulinerDetail(KulinerModel kuliner) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => KulinerDetailScreen(
+          apiService: widget.apiService,
+          kuliner: kuliner,
+        ),
+      ),
+    );
   }
 
   Future<void> _openReviewDialog(
@@ -844,79 +873,258 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   Widget _buildJelajahTab() {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: TextField(
-            controller: _searchController,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _searchHotels(),
-            decoration: InputDecoration(
-              hintText: 'Cari penginapan atau kecamatan di Medan...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                onPressed: _searchHotels,
-                icon: const Icon(Icons.arrow_forward),
-              ),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _borderSoft),
-              ),
-              isDense: true,
+        // Hero banner + Search bar elegan
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_brandDark, _brandTeal],
             ),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DropdownButton<String>(
-                value: _selectedKecamatan,
-                hint: const Text('Kecamatan'),
-                underline: const SizedBox.shrink(),
-                items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('Semua Kecamatan'),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Temukan Penginapan Terbaik',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Jelajahi hotel & penginapan pilihan di Kota Medan',
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
                   ),
-                  ..._kecamatanList.map(
-                    (k) => DropdownMenuItem(value: k, child: Text(k)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _accentGold,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${_hotels.length} Hotel',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
                   ),
                 ],
-                onChanged: (v) {
-                  setState(() => _selectedKecamatan = v ?? '');
-                  _searchHotels();
-                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _searchHotels(),
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama hotel atau kecamatan...',
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF9CA3AF),
+                      fontSize: 14,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: _brandTeal,
+                    ),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_searchController.text.isNotEmpty)
+                          IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              _searchHotels();
+                            },
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: _textMuted,
+                            ),
+                          ),
+                        IconButton(
+                          onPressed: _searchHotels,
+                          icon: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: _brandTeal,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Filter bar bergaya pill
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              _filterPillContainer(
+                child: DropdownButton<String>(
+                  value: _selectedKecamatan,
+                  hint: const Text('Kecamatan'),
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: _brandTeal,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('Semua Kecamatan'),
+                    ),
+                    ..._kecamatanList.map(
+                      (k) => DropdownMenuItem(value: k, child: Text(k)),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _selectedKecamatan = v ?? '');
+                    _searchHotels();
+                  },
+                ),
               ),
               const SizedBox(width: 8),
               FilterChip(
-                label: const Text('Sarapan Gratis'),
+                avatar: Icon(
+                  Icons.free_breakfast_outlined,
+                  size: 16,
+                  color: _selectedSarapan == 'ya' ? Colors.white : _brandTeal,
+                ),
+                label: Text(
+                  'Sarapan',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _selectedSarapan == 'ya' ? Colors.white : _textDark,
+                  ),
+                ),
                 selected: _selectedSarapan == 'ya',
+                selectedColor: _brandTeal,
+                checkmarkColor: Colors.white,
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: _selectedSarapan == 'ya' ? _brandTeal : _borderSoft,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 onSelected: (sel) {
                   setState(() => _selectedSarapan = sel ? 'ya' : '');
                   _searchHotels();
                 },
               ),
               const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: _selectedSort,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'rating',
-                    child: Text('Rating Tertinggi'),
+              _filterPillContainer(
+                child: DropdownButton<String>(
+                  value: _selectedSort,
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  icon: const Icon(
+                    Icons.sort_rounded,
+                    size: 18,
+                    color: _brandTeal,
                   ),
-                  DropdownMenuItem(
-                    value: 'ulasan',
-                    child: Text('Ulasan Terbanyak'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
                   ),
-                  DropdownMenuItem(value: 'nama', child: Text('Nama A-Z')),
-                ],
-                onChanged: (v) {
-                  setState(() => _selectedSort = v ?? 'rating');
-                  _searchHotels();
+                  items: const [
+                    DropdownMenuItem(value: 'acak', child: Text('Acak')),
+                    DropdownMenuItem(
+                      value: 'rating',
+                      child: Text('Rating Tertinggi'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ulasan',
+                      child: Text('Ulasan Terbanyak'),
+                    ),
+                    DropdownMenuItem(value: 'nama', child: Text('Nama A-Z')),
+                  ],
+                  onChanged: (v) {
+                    setState(() => _selectedSort = v ?? 'acak');
+                    _searchHotels();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(
+                  Icons.shuffle_rounded,
+                  size: 16,
+                  color: _brandTeal,
+                ),
+                label: const Text(
+                  'Acak Ulang',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
+                  ),
+                ),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: _borderSoft),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                onPressed: () {
+                  setState(() {
+                    _selectedSort = 'acak';
+                    _hotels = List<PenginapanModel>.from(_hotels)..shuffle();
+                  });
                 },
               ),
             ],
@@ -924,13 +1132,22 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
         ),
         Expanded(
           child: _loadingHotels
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(
+                  child: CircularProgressIndicator(color: _brandTeal),
+                )
               : RefreshIndicator(
                   onRefresh: _loadAll,
+                  color: _brandTeal,
                   child: _hotels.isEmpty
                       ? ListView(
                           children: const [
                             SizedBox(height: 80),
+                            Icon(
+                              Icons.hotel_outlined,
+                              size: 52,
+                              color: _textMuted,
+                            ),
+                            SizedBox(height: 10),
                             Center(
                               child: Text(
                                 'Belum ada data penginapan ditemukan.',
@@ -940,10 +1157,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                           ],
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                           itemCount: _hotels.length,
                           separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 14),
                           itemBuilder: (_, i) => _buildHotelCard(_hotels[i]),
                         ),
                 ),
@@ -952,43 +1169,223 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
     );
   }
 
+  Widget _filterPillContainer({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _borderSoft),
+      ),
+      child: child,
+    );
+  }
+
   Widget _buildKulinerTab() {
     final query = _kulinerSearchController.text.trim().toLowerCase();
-    final filtered = query.isEmpty
-        ? _kulinerList
-        : _kulinerList.where((k) {
-            return k.namaKuliner.toLowerCase().contains(query) ||
-                k.kategori.toLowerCase().contains(query) ||
-                k.alamat.toLowerCase().contains(query);
-          }).toList();
+    final categories = _kulinerList
+        .map((k) => k.kategori.trim())
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    final filtered = _kulinerList.where((k) {
+      final matchCat =
+          _selectedKulinerKategori.isEmpty ||
+          k.kategori.trim() == _selectedKulinerKategori;
+      final matchQuery =
+          query.isEmpty ||
+          k.namaKuliner.toLowerCase().contains(query) ||
+          k.kategori.toLowerCase().contains(query) ||
+          k.kecamatan.toLowerCase().contains(query) ||
+          k.alamat.toLowerCase().contains(query);
+      return matchCat && matchQuery;
+    }).toList();
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _kulinerSearchController,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Cari kuliner khas Medan atau kategori...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: _borderSoft),
-              ),
-              isDense: true,
+        // Hero banner Kuliner
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_brandDark, _brandTeal],
             ),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Kuliner Khas Medan',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Ketuk tempat makan untuk melihat lokasi, ulasan & hotel terdekat',
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _accentGold,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${filtered.length} Tempat',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _kulinerSearchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Cari kuliner khas Medan, kategori, alamat...',
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF9CA3AF),
+                      fontSize: 14,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: _brandTeal,
+                    ),
+                    suffixIcon: _kulinerSearchController.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _kulinerSearchController.clear();
+                              setState(() {});
+                            },
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: _textMuted,
+                            ),
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 13,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
+        // Chip filter kategori kuliner
+        if (categories.isNotEmpty)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: const Text('Semua'),
+                    selected: _selectedKulinerKategori.isEmpty,
+                    selectedColor: _brandTeal,
+                    labelStyle: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _selectedKulinerKategori.isEmpty
+                          ? Colors.white
+                          : _textDark,
+                    ),
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: _selectedKulinerKategori.isEmpty
+                          ? _brandTeal
+                          : _borderSoft,
+                    ),
+                    onSelected: (_) =>
+                        setState(() => _selectedKulinerKategori = ''),
+                  ),
+                ),
+                ...categories.map(
+                  (cat) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(cat),
+                      selected: _selectedKulinerKategori == cat,
+                      selectedColor: _brandTeal,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _selectedKulinerKategori == cat
+                            ? Colors.white
+                            : _textDark,
+                      ),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: _selectedKulinerKategori == cat
+                            ? _brandTeal
+                            : _borderSoft,
+                      ),
+                      onSelected: (_) => setState(
+                        () => _selectedKulinerKategori =
+                            _selectedKulinerKategori == cat ? '' : cat,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: RefreshIndicator(
             onRefresh: _loadAll,
+            color: _brandTeal,
             child: filtered.isEmpty
                 ? ListView(
                     children: const [
                       SizedBox(height: 80),
+                      Icon(
+                        Icons.restaurant_outlined,
+                        size: 52,
+                        color: _textMuted,
+                      ),
+                      SizedBox(height: 10),
                       Center(
                         child: Text(
                           'Belum ada data kuliner ditemukan.',
@@ -998,68 +1395,10 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
                     ],
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final k = filtered[i];
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _borderSoft),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    k.namaKuliner,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15.5,
-                                      color: _textDark,
-                                    ),
-                                  ),
-                                ),
-                                Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(k.kategori),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              k.alamat,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: _textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Jam buka: ${k.jamBuka}',
-                                  style: const TextStyle(fontSize: 12.5),
-                                ),
-                                Text(
-                                  formatRupiah(k.hargaRataRata),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: _brandTeal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) => _buildKulinerCard(filtered[i]),
                   ),
           ),
         ),
@@ -1067,132 +1406,732 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
     );
   }
 
+  Widget _buildKulinerCard(KulinerModel k) {
+    final fotoUrl = _resolveFotoUrl(k.foto);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _borderSoft),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openKulinerDetail(k),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: fotoUrl != null
+                        ? Image.network(
+                            fotoUrl,
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _kulinerIconBox(),
+                          )
+                        : _kulinerIconBox(),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _brandTeal.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    k.kategori,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _brandTeal,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (k.rating != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 14,
+                                      color: Color(0xFFD97706),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      k.rating!.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          k.namaKuliner,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15.5,
+                            color: _textDark,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: _textMuted,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                k.alamat,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: _textMuted,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: _borderSoft),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (k.displayHarga != '-')
+                          Text(
+                            k.displayHarga,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: _accentWarm,
+                            ),
+                          )
+                        else if (k.kecamatan.isNotEmpty && k.kecamatan != '-')
+                          Text(
+                            k.kecamatan,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                              color: _textMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Lihat Detail',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: _brandTeal,
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: _brandTeal,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _kulinerIconBox() {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _accentWarm.withValues(alpha: 0.18),
+            _accentGold.withValues(alpha: 0.22),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(
+        Icons.restaurant_menu_rounded,
+        color: _accentWarm,
+        size: 30,
+      ),
+    );
+  }
+
   Widget _buildPetaTab() {
-    final mapped = _hotels
-        .where((h) => h.latitude != null && h.longitude != null)
+    final mappedHotels = _hotels
+        .where(
+          (h) =>
+              h.latitude != null &&
+              h.longitude != null &&
+              (h.latitude != 0 || h.longitude != 0),
+        )
+        .toList();
+    final mappedKuliner = _kulinerList
+        .where(
+          (k) =>
+              k.latitude != null &&
+              k.longitude != null &&
+              (k.latitude != 0 || k.longitude != 0),
+        )
         .toList();
 
-    if (mapped.isEmpty) {
+    final showHotels = _mapFilter == 'semua' || _mapFilter == 'hotel';
+    final showKuliner = _mapFilter == 'semua' || _mapFilter == 'kuliner';
+
+    if (mappedHotels.isEmpty && mappedKuliner.isEmpty) {
       return const Center(
         child: Text(
-          'Belum ada penginapan dengan koordinat peta.',
+          'Belum ada lokasi dengan koordinat peta.',
           style: TextStyle(color: _textMuted),
         ),
       );
     }
 
-    double minLat = mapped.first.latitude!;
-    double maxLat = mapped.first.latitude!;
-    double minLng = mapped.first.longitude!;
-    double maxLng = mapped.first.longitude!;
-    for (final h in mapped) {
-      minLat = math.min(minLat, h.latitude!);
-      maxLat = math.max(maxLat, h.latitude!);
-      minLng = math.min(minLng, h.longitude!);
-      maxLng = math.max(maxLng, h.longitude!);
+    PenginapanModel? activeHotel = _selectedMapHotel;
+    KulinerModel? activeKuliner = _selectedMapKuliner;
+    if (activeHotel == null && activeKuliner == null) {
+      if (showHotels && mappedHotels.isNotEmpty) {
+        activeHotel = mappedHotels.first;
+      } else if (showKuliner && mappedKuliner.isNotEmpty) {
+        activeKuliner = mappedKuliner.first;
+      }
     }
-    final latSpan = math.max(0.01, maxLat - minLat);
-    final lngSpan = math.max(0.01, maxLng - minLng);
 
-    final selected = _selectedMapHotel ?? mapped.first;
+    final initialCenter = activeHotel != null
+        ? LatLng(activeHotel.latitude!, activeHotel.longitude!)
+        : activeKuliner != null
+            ? LatLng(activeKuliner.latitude!, activeKuliner.longitude!)
+            : const LatLng(3.5952, 98.6722);
 
-    return Column(
-      children: [
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE9F2EF),
-                  border: Border.all(color: _borderSoft),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final w = constraints.maxWidth;
-                    final h = constraints.maxHeight;
-                    const pad = 28.0;
-                    return InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 3.5,
-                      child: Stack(
-                        children: [
-                          CustomPaint(
-                            size: Size(w, h),
-                            painter: _MedanGridPainter(),
-                          ),
-                          ...mapped.map((hotel) {
-                            final nx = (hotel.longitude! - minLng) / lngSpan;
-                            final ny =
-                                1 - ((hotel.latitude! - minLat) / latSpan);
-                            final left = pad + nx * (w - pad * 2) - 16;
-                            final top = pad + ny * (h - pad * 2) - 16;
-                            final isSel = hotel.id == selected.id;
-                            return Positioned(
-                              left: left,
-                              top: top,
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _selectedMapHotel = hotel),
-                                child: Tooltip(
-                                  message: hotel.namaPenginapan,
-                                  child: Icon(
-                                    Icons.location_on,
-                                    size: isSel ? 34 : 26,
-                                    color: isSel
-                                        ? const Color(0xFFE11D48)
-                                        : _brandTeal,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-                        ],
+    final markers = <Marker>[];
+
+    if (showKuliner) {
+      for (final k in mappedKuliner) {
+        final isSel =
+            activeKuliner != null &&
+            activeKuliner.apiIdentifier == k.apiIdentifier;
+        markers.add(
+          Marker(
+            point: LatLng(k.latitude!, k.longitude!),
+            width: isSel ? 44 : 34,
+            height: isSel ? 44 : 34,
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedMapKuliner = k;
+                  _selectedMapHotel = null;
+                });
+                _mapController.move(
+                  LatLng(k.latitude!, k.longitude!),
+                  _mapZoom < 14 ? 14.5 : _mapZoom,
+                );
+              },
+              child: Tooltip(
+                message: k.namaKuliner,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  decoration: BoxDecoration(
+                    color: isSel ? const Color(0xFFE11D48) : _accentWarm,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: isSel ? 3 : 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: isSel ? 10 : 5,
+                        offset: const Offset(0, 2),
                       ),
-                    );
-                  },
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.restaurant_rounded,
+                    color: Colors.white,
+                    size: isSel ? 20 : 15,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _borderSoft),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      selected.namaPenginapan,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
+        );
+      }
+    }
+
+    if (showHotels) {
+      for (final h in mappedHotels) {
+        final isSel = activeHotel != null && activeHotel.id == h.id;
+        markers.add(
+          Marker(
+            point: LatLng(h.latitude!, h.longitude!),
+            width: isSel ? 46 : 36,
+            height: isSel ? 46 : 36,
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _selectedMapHotel = h;
+                  _selectedMapKuliner = null;
+                });
+                _mapController.move(
+                  LatLng(h.latitude!, h.longitude!),
+                  _mapZoom < 14 ? 14.5 : _mapZoom,
+                );
+              },
+              child: Tooltip(
+                message: h.namaPenginapan,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  decoration: BoxDecoration(
+                    color: isSel ? const Color(0xFFE11D48) : _brandTeal,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white,
+                      width: isSel ? 3 : 2,
                     ),
-                    const SizedBox(height: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: isSel ? 10 : 5,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.hotel_rounded,
+                    color: Colors.white,
+                    size: isSel ? 21 : 16,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: initialCenter,
+            initialZoom: _mapZoom,
+            minZoom: 10,
+            maxZoom: 18.5,
+            onPositionChanged: (camera, _) {
+              _mapZoom = camera.zoom;
+            },
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.singgahmedan.app',
+            ),
+            MarkerLayer(markers: markers),
+          ],
+        ),
+
+        // Filter mengambang di bagian atas peta
+        Positioned(
+          top: 12,
+          left: 12,
+          right: 12,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _mapFilterChip(
+                  label: 'Semua (${mappedHotels.length + mappedKuliner.length})',
+                  value: 'semua',
+                  icon: Icons.layers_outlined,
+                ),
+                const SizedBox(width: 8),
+                _mapFilterChip(
+                  label: 'Penginapan (${mappedHotels.length})',
+                  value: 'hotel',
+                  icon: Icons.hotel_rounded,
+                  dotColor: _brandTeal,
+                ),
+                const SizedBox(width: 8),
+                _mapFilterChip(
+                  label: 'Kuliner (${mappedKuliner.length})',
+                  value: 'kuliner',
+                  icon: Icons.restaurant_rounded,
+                  dotColor: _accentWarm,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Tombol kontrol zoom & pusatkan peta di kanan
+        Positioned(
+          right: 12,
+          bottom: 130,
+          child: Column(
+            children: [
+              _mapControlButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Perbesar',
+                onTap: () {
+                  final next = (_mapZoom + 1).clamp(10.0, 18.5);
+                  _mapController.move(_mapController.camera.center, next);
+                },
+              ),
+              const SizedBox(height: 8),
+              _mapControlButton(
+                icon: Icons.remove_rounded,
+                tooltip: 'Perkecil',
+                onTap: () {
+                  final next = (_mapZoom - 1).clamp(10.0, 18.5);
+                  _mapController.move(_mapController.camera.center, next);
+                },
+              ),
+              const SizedBox(height: 8),
+              _mapControlButton(
+                icon: Icons.my_location_rounded,
+                tooltip: 'Pusatkan ke Medan',
+                onTap: () {
+                  _mapController.move(const LatLng(3.5952, 98.6722), 12.6);
+                },
+              ),
+            ],
+          ),
+        ),
+
+        // Kartu pratinjau mengambang di bawah
+        if (activeHotel != null || activeKuliner != null)
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 14,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _borderSoft),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: activeHotel != null
+                  ? _buildMapHotelPreview(activeHotel)
+                  : _buildMapKulinerPreview(activeKuliner!),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _mapFilterChip({
+    required String label,
+    required String value,
+    required IconData icon,
+    Color? dotColor,
+  }) {
+    final selected = _mapFilter == value;
+    return Material(
+      color: selected ? _brandTeal : Colors.white,
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => setState(() {
+          _mapFilter = value;
+          if (value == 'hotel') _selectedMapKuliner = null;
+          if (value == 'kuliner') _selectedMapHotel = null;
+        }),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? Colors.white : (dotColor ?? _brandTeal),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : _textDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mapControlButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Tooltip(
+          message: tooltip,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, color: _brandTeal, size: 20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapHotelPreview(PenginapanModel hotel) {
+    final fotoUrl = _resolveFotoUrl(hotel.foto);
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: fotoUrl != null
+              ? Image.network(
+                  fotoUrl,
+                  width: 60,
+                  height: 60,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 60,
+                    height: 60,
+                    color: _brandTeal.withValues(alpha: 0.12),
+                    child: const Icon(Icons.hotel_rounded, color: _brandTeal),
+                  ),
+                )
+              : Container(
+                  width: 60,
+                  height: 60,
+                  color: _brandTeal.withValues(alpha: 0.12),
+                  child: const Icon(Icons.hotel_rounded, color: _brandTeal),
+                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                hotel.namaPenginapan,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: _textDark,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${hotel.kecamatan} • Sarapan: ${hotel.sarapan}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: _textMuted),
+              ),
+              if (hotel.rating != null) ...[
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 14,
+                      color: _accentGold,
+                    ),
+                    const SizedBox(width: 3),
                     Text(
-                      '${selected.kecamatan} • ${selected.latitude!.toStringAsFixed(4)}, ${selected.longitude!.toStringAsFixed(4)}',
-                      style: const TextStyle(fontSize: 12.5, color: _textMuted),
+                      hotel.rating!.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              FilledButton(
-                onPressed: () => _openDetail(selected),
-                style: FilledButton.styleFrom(backgroundColor: _brandTeal),
-                child: const Text('Buka Detail'),
-              ),
+              ],
             ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: () => _openDetail(hotel),
+          style: FilledButton.styleFrom(
+            backgroundColor: _brandTeal,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          ),
+          child: const Text(
+            'Detail',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMapKulinerPreview(KulinerModel kuliner) {
+    return Row(
+      children: [
+        Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            color: _accentWarm.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.restaurant_rounded,
+            color: _accentWarm,
+            size: 28,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                kuliner.namaKuliner,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: _textDark,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${kuliner.kategori} • ${kuliner.kecamatan}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: _textMuted),
+              ),
+              if (kuliner.displayHarga != '-') ...[
+                const SizedBox(height: 3),
+                Text(
+                  kuliner.displayHarga,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _accentWarm,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: () => _openKulinerDetail(kuliner),
+          style: FilledButton.styleFrom(
+            backgroundColor: _accentWarm,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          ),
+          child: const Text(
+            'Detail',
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
@@ -1245,120 +2184,328 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
   Widget _buildHotelCard(PenginapanModel hotel) {
     final isFav = _favoriteIds.contains(hotel.id);
     final fotoUrl = _resolveFotoUrl(hotel.foto);
+    final hasBreakfast = hotel.sarapan.toLowerCase() != 'tidak';
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _borderSoft),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         onTap: () => _openDetail(hotel),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (fotoUrl != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        fotoUrl,
-                        width: 74,
-                        height: 74,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          width: 74,
-                          height: 74,
-                          color: _pageBg,
-                          child: const Icon(Icons.hotel_outlined),
-                        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Banner foto hotel dengan rating & tombol favorit mengambang
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(17),
+                  ),
+                  child: fotoUrl != null
+                      ? Image.network(
+                          fotoUrl,
+                          width: double.infinity,
+                          height: 112,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _hotelCoverPlaceholder(),
+                        )
+                      : _hotelCoverPlaceholder(),
+                ),
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(17),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.12),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.45),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                ),
+                // Badge Kecamatan kiri atas
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _brandDark.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          hotel.namaPenginapan,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: _textDark,
-                          ),
+                        const Icon(
+                          Icons.location_on_rounded,
+                          size: 13,
+                          color: _accentGold,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(width: 4),
                         Text(
-                          hotel.alamat,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          hotel.kecamatan,
                           style: const TextStyle(
-                            fontSize: 13,
-                            color: _textMuted,
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: isFav ? 'Hapus dari favorit' : 'Simpan favorit',
-                    onPressed: () => _toggleFavorit(hotel),
-                    icon: Icon(
-                      isFav ? Icons.favorite : Icons.favorite_border,
-                      color: isFav ? const Color(0xFFE11D48) : _textMuted,
+                ),
+                // Tombol favorit kanan atas
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Material(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    shape: const CircleBorder(),
+                    elevation: 2,
+                    child: IconButton(
+                      constraints: const BoxConstraints(
+                        minWidth: 38,
+                        minHeight: 38,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: isFav ? 'Hapus dari favorit' : 'Simpan favorit',
+                      onPressed: () => _toggleFavorit(hotel),
+                      icon: Icon(
+                        isFav
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        size: 20,
+                        color: isFav ? const Color(0xFFE11D48) : _textMuted,
+                      ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: const Icon(
-                      Icons.location_on_outlined,
-                      size: 16,
-                      color: _brandTeal,
+                ),
+                // Badge rating kiri bawah foto
+                if (hotel.rating != null)
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _accentGold,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: Color(0xFF1C1917),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            hotel.rating!.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1C1917),
+                            ),
+                          ),
+                          if (hotel.jumlahUlasan != null)
+                            Text(
+                              ' (${hotel.jumlahUlasan})',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF44403C),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    label: Text(hotel.kecamatan),
                   ),
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('Sarapan: ${hotel.sarapan}'),
-                  ),
-                ],
-              ),
-              const Divider(height: 18),
-              Row(
+              ],
+            ),
+            // Konten informasi hotel
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextButton.icon(
-                    onPressed: () => _openReviewDialog(hotel),
-                    icon: const Icon(Icons.rate_review_outlined, size: 18),
-                    label: const Text('Beri Ulasan'),
+                  Text(
+                    hotel.namaPenginapan,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: _textDark,
+                      height: 1.25,
+                    ),
                   ),
-                  TextButton.icon(
-                    onPressed: () => _openTanyaDialog(hotel),
-                    icon: const Icon(Icons.question_answer_outlined, size: 18),
-                    label: const Text('Tanya'),
+                  const SizedBox(height: 5),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.place_outlined,
+                          size: 15,
+                          color: _textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          hotel.alamat,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: _textMuted,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => _openDetail(hotel),
-                    child: const Text('Detail'),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasBreakfast
+                          ? const Color(0xFFDCFCE7)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.free_breakfast_outlined,
+                          size: 14,
+                          color: hasBreakfast
+                              ? const Color(0xFF166534)
+                              : const Color(0xFF4B5563),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Sarapan: ${hotel.sarapan}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: hasBreakfast
+                                ? const Color(0xFF166534)
+                                : const Color(0xFF4B5563),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: _borderSoft),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _openReviewDialog(hotel),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _brandTeal,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        icon: const Icon(Icons.rate_review_outlined, size: 17),
+                        label: const Text(
+                          'Ulas',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _openTanyaDialog(hotel),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _brandTeal,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        icon: const Icon(
+                          Icons.question_answer_outlined,
+                          size: 17,
+                        ),
+                        label: const Text(
+                          'Tanya',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const Spacer(),
+                      FilledButton.tonal(
+                        onPressed: () => _openDetail(hotel),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _brandTeal.withValues(alpha: 0.12),
+                          foregroundColor: _brandTeal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Lihat Detail',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _hotelCoverPlaceholder() {
+    return Container(
+      width: double.infinity,
+      height: 112,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_brandDark, _brandTeal],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.hotel_rounded,
+        size: 38,
+        color: Colors.white.withValues(alpha: 0.45),
       ),
     );
   }
@@ -2480,23 +3627,4 @@ class _UserDashboardScreenState extends State<UserDashboardScreen> {
       ),
     );
   }
-}
-
-class _MedanGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFD0E1DC)
-      ..strokeWidth = 1;
-    const step = 36.0;
-    for (double x = 0; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (double y = 0; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

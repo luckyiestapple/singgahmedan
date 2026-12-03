@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -261,10 +261,10 @@ class ApiService {
   }
 
   /// Mengambil daftar kuliner dari API kuliner yang terintegrasi.
-  Future<List<KulinerModel>> fetchKuliner() async {
+  Future<List<KulinerModel>> fetchKuliner({int limit = 100}) async {
     final response = await _send(
       () => _client.get(
-        _buildUri(ApiConfig.kulinerEndpoint),
+        _buildUri(ApiConfig.kulinerEndpoint, {'limit': limit.toString()}),
         headers: _headers(),
       ),
     );
@@ -276,6 +276,104 @@ class ApiService {
         .map(KulinerModel.fromJson)
         .toList();
   }
+
+  /// Mengambil detail lengkap restoran kuliner (menu, ulasan, penginapan terdekat).
+  Future<KulinerDetailModel> fetchKulinerDetail(String idOrSumber) async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri('${ApiConfig.kulinerEndpoint}/$idOrSumber'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    final data = body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+    return KulinerDetailModel.fromJson(data);
+  }
+
+  /// Mengambil rekomendasi kuliner terdekat dari sebuah hotel via API Kuliner.
+  Future<List<KulinerModel>> fetchHotelNearbyKuliner(
+    PenginapanModel hotel, {
+    int limit = 6,
+  }) async {
+    try {
+      final response = await _send(
+        () => _client.get(
+          _buildUri('${ApiConfig.penginapanEndpoint}/${hotel.id}/kuliner'),
+          headers: _headers(),
+        ),
+      );
+      final body = _decodeBody(response);
+      final items = _extractList(body['data'] ?? body['items'] ?? body);
+      final list = items
+          .whereType<Map<String, dynamic>>()
+          .map(KulinerModel.fromJson)
+          .toList();
+      if (list.isNotEmpty) return list;
+    } catch (_) {
+      // Fallback ke perhitungan jarak Haversine lokal dari daftar kuliner.
+    }
+
+    try {
+      final all = await fetchKuliner(limit: 100);
+      if (all.isEmpty) return const [];
+
+      if (hotel.latitude != null && hotel.longitude != null) {
+        final withDist = <KulinerModel>[];
+        for (final k in all) {
+          if (k.latitude != null && k.longitude != null) {
+            final d = _haversineKm(
+              hotel.latitude!,
+              hotel.longitude!,
+              k.latitude!,
+              k.longitude!,
+            );
+            withDist.add(k.copyWith(jarakKm: d));
+          }
+        }
+        withDist.sort(
+          (a, b) => (a.jarakKm ?? 999).compareTo(b.jarakKm ?? 999),
+        );
+        if (withDist.isNotEmpty) {
+          return withDist.take(limit).toList();
+        }
+      }
+
+      final sameKec = all
+          .where(
+            (k) =>
+                k.kecamatan.toLowerCase().trim() ==
+                hotel.kecamatan.toLowerCase().trim(),
+          )
+          .toList();
+      if (sameKec.isNotEmpty) return sameKec.take(limit).toList();
+      return all.take(limit).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static double _haversineKm(
+    double lat1,
+    double lng1,
+    double lat2,
+    double lng2,
+  ) {
+    const earthRadiusKm = 6371.0;
+    final dLat = _deg2rad(lat2 - lat1);
+    final dLng = _deg2rad(lng2 - lng1);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_deg2rad(lat1)) *
+            math.cos(_deg2rad(lat2)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  static double _deg2rad(double deg) => deg * (math.pi / 180.0);
 
   /// Mengambil data ringkasan dan daftar untuk dashboard user (/akun).
   Future<Map<String, dynamic>> fetchUserDashboard() async {
@@ -656,28 +754,16 @@ class ApiService {
         .toString();
   }
 
-  String _localFallbackUrl() {
-    if (kIsWeb) return ApiConfig.localBaseUrl;
-    if (Platform.isAndroid) return ApiConfig.androidLocalBaseUrl;
-    return ApiConfig.localBaseUrl;
-  }
-
-  bool _isNgrokOfflineResponse(http.Response response) {
-    return response.statusCode >= 400 &&
-        response.body.contains('ERR_NGROK');
-  }
-
   Future<http.Response> _send(Future<http.Response> Function() request) async {
     try {
       final response = await request().timeout(ApiConfig.requestTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response;
       }
-      if (_isNgrokOfflineResponse(response)) {
-        return await _retryWithLocalFallback(
-          request,
-          fallbackReason:
-              'Server ngrok sedang offline. Pastikan server lokal atau ngrok aktif.',
+      if (response.statusCode >= 400 && response.body.contains('ERR_NGROK')) {
+        throw const ApiException(
+          statusCode: 503,
+          message: 'Server sedang tidak dapat dijangkau. Silakan coba beberapa saat lagi.',
         );
       }
       throw _parseError(response);
@@ -687,52 +773,20 @@ class ApiService {
       }
       rethrow;
     } on SocketException {
-      return await _retryWithLocalFallback(
-        request,
-        fallbackReason:
-            'Tidak dapat terhubung ke server API. Periksa koneksi jaringan atau Base URL server.',
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
       );
     } on TimeoutException {
-      return await _retryWithLocalFallback(
-        request,
-        fallbackReason: 'Koneksi ke server API timeout. Silakan coba lagi.',
+      throw const ApiException(
         statusCode: 408,
+        message: 'Koneksi ke server timeout. Silakan coba lagi.',
       );
     } on http.ClientException {
-      return await _retryWithLocalFallback(
-        request,
-        fallbackReason:
-            'Gagal mengirim permintaan ke server API (${session.baseUrl}). Pastikan server backend aktif.',
+      throw const ApiException(
+        statusCode: 0,
+        message: 'Gagal mengirim permintaan ke server. Pastikan koneksi internet aktif.',
       );
-    }
-  }
-
-  Future<http.Response> _retryWithLocalFallback(
-    Future<http.Response> Function() request, {
-    required String fallbackReason,
-    int statusCode = 0,
-  }) async {
-    final prevUrl = session.baseUrl;
-    final fallbackUrl = _localFallbackUrl();
-    if (prevUrl == fallbackUrl) {
-      throw ApiException(statusCode: statusCode, message: fallbackReason);
-    }
-
-    await session.setBaseUrl(fallbackUrl);
-    try {
-      final response = await request().timeout(ApiConfig.requestTimeout);
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response;
-      }
-      throw _parseError(response);
-    } on ApiException catch (e) {
-      if (e.isUnauthorized) {
-        await session.clearSession();
-      }
-      rethrow;
-    } catch (_) {
-      await session.setBaseUrl(prevUrl);
-      throw ApiException(statusCode: statusCode, message: fallbackReason);
     }
   }
 

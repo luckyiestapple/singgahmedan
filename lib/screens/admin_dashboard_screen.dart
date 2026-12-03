@@ -22,21 +22,27 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  static const Color _sidebarBg = Color(0xFF133C36);
-  static const Color _sidebarActive = Color(0xFF1B5E54);
-  static const Color _pageBg = Color(0xFFF4F1EA);
+  static const Color _sidebarBg = Color(0xFF0E4740);
+  static const Color _sidebarActive = Color(0xFF1A6157);
+  static const Color _accentGold = Color(0xFFD9A84E);
+  static const Color _accentWarm = Color(0xFFB45309);
+  static const Color _pageBg = Color(0xFFF6F3EC);
   static const Color _brandTeal = Color(0xFF14534B);
   static const Color _textDark = Color(0xFF182421);
   static const Color _textMuted = Color(0xFF6B7280);
   static const Color _borderSoft = Color(0xFFE6E1D6);
 
-  static const List<({String id, String label})> _menus = [
-    (id: 'ringkasan', label: 'Ringkasan'),
-    (id: 'hotel', label: 'Hotel'),
-    (id: 'ulasan', label: 'Ulasan'),
-    (id: 'qna', label: 'QnA'),
-    (id: 'pengguna', label: 'Pengguna'),
-    (id: 'kuliner', label: 'Integrasi kuliner'),
+  static const List<({String id, String label, IconData icon})> _menus = [
+    (id: 'ringkasan', label: 'Ringkasan', icon: Icons.dashboard_rounded),
+    (id: 'hotel', label: 'Hotel', icon: Icons.hotel_rounded),
+    (id: 'ulasan', label: 'Ulasan', icon: Icons.star_rounded),
+    (id: 'qna', label: 'QnA', icon: Icons.question_answer_rounded),
+    (id: 'pengguna', label: 'Pengguna', icon: Icons.people_alt_rounded),
+    (
+      id: 'kuliner',
+      label: 'Integrasi Kuliner',
+      icon: Icons.restaurant_rounded,
+    ),
   ];
 
   String _activeMenu = 'ringkasan';
@@ -285,41 +291,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     Widget buildSidebar({bool inDrawer = false}) {
       return Container(
-        width: 240,
+        width: 256,
         color: _sidebarBg,
         child: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-                child: Row(
+              // Brand header dengan latar ivory lembut agar logo transparan tampil bersih
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 14, 14, 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: _pageBg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
                   children: [
+                    Image.asset('logo.png', height: 56, fit: BoxFit.contain),
+                    const SizedBox(height: 6),
                     Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1F6E63),
-                        borderRadius: BorderRadius.circular(6),
+                        color: _brandTeal.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
-                        'S',
+                        'PANEL ADMIN',
                         style: TextStyle(
-                          color: Color(0xFFD97706),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
+                          color: _brandTeal,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text(
-                      'Admin',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        fontFamily: 'Georgia',
                       ),
                     ),
                   ],
@@ -330,30 +339,64 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   children: _menus.map((m) {
                     final isOn = _activeMenu == m.id;
+                    final showQnaBadge = m.id == 'qna' && _countPesanBaru > 0;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 5),
                       child: Material(
                         color: isOn ? _sidebarActive : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                           onTap: () => _selectMenu(m.id, closeDrawer: inDrawer),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 11,
                             ),
-                            child: Text(
-                              m.label,
-                              style: TextStyle(
-                                color: isOn
-                                    ? Colors.white
-                                    : const Color(0xFFD1DFDC),
-                                fontWeight: isOn
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                                fontSize: 14.5,
-                              ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  m.icon,
+                                  size: 19,
+                                  color: isOn
+                                      ? _accentGold
+                                      : const Color(0xFFA7C4BF),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Text(
+                                    m.label,
+                                    style: TextStyle(
+                                      color: isOn
+                                          ? Colors.white
+                                          : const Color(0xFFD1DFDC),
+                                      fontWeight: isOn
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                if (showQnaBadge)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _accentGold,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '$_countPesanBaru',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF1C1917),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
@@ -362,35 +405,69 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   }).toList(),
                 ),
               ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Divider(color: Color(0xFF235C54), height: 1),
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     InkWell(
+                      borderRadius: BorderRadius.circular(10),
                       onTap: () => _bukaTautanDialog('Lihat Situs Publik', '/'),
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          '← Lihat situs',
-                          style: TextStyle(
-                            color: Color(0xFFB8CCC8),
-                            fontSize: 13.5,
-                          ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.open_in_new_rounded,
+                              size: 17,
+                              color: Color(0xFFB8CCC8),
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              'Lihat Situs Publik',
+                              style: TextStyle(
+                                color: Color(0xFFD1DFDC),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 4),
                     InkWell(
+                      borderRadius: BorderRadius.circular(10),
                       onTap: _confirmLogout,
                       child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          'Keluar',
-                          style: TextStyle(
-                            color: Color(0xFFB8CCC8),
-                            fontSize: 13.5,
-                          ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.logout_rounded,
+                              size: 17,
+                              color: Color(0xFFFCA5A5),
+                            ),
+                            SizedBox(width: 10),
+                            Text(
+                              'Keluar',
+                              style: TextStyle(
+                                color: Color(0xFFFCA5A5),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -408,17 +485,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       appBar: isWide
           ? null
           : AppBar(
-              backgroundColor: _sidebarBg,
-              foregroundColor: Colors.white,
-              title: const Text(
-                'Admin · Singgah Medan',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              backgroundColor: _pageBg,
+              foregroundColor: _brandTeal,
+              elevation: 0,
+              scrolledUnderElevation: 1,
+              surfaceTintColor: _pageBg,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(height: 1, color: _borderSoft),
+              ),
+              title: Row(
+                children: [
+                  Image.asset('logo.png', height: 34, fit: BoxFit.contain),
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _brandTeal.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'Admin',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: _brandTeal,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               actions: [
                 IconButton(
                   tooltip: 'Muat ulang',
                   onPressed: _loadDashboardData,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Keluar',
+                  onPressed: _confirmLogout,
+                  icon: const Icon(Icons.logout_rounded),
                 ),
               ],
             ),
@@ -428,6 +537,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (isWide) buildSidebar(),
           Expanded(
             child: RefreshIndicator(
+              color: _brandTeal,
               onRefresh: _loadDashboardData,
               child: _buildActiveSection(),
             ),
@@ -451,33 +561,154 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // 1. RINGKASAN (183 Hotel, 6 Pesan baru, 13 Ulasan, 13 Pengguna, 80 Kuliner)
   // ===========================================================================
   Widget _buildRingkasanSection() {
+    final adminName = widget.session.user?.name ?? 'Administrator';
+
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Ringkasan',
-              style: TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'Georgia',
-                color: _textDark,
+        // Welcome Hero Banner Admin
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_sidebarBg, _brandTeal, Color(0xFF1B6B60)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: _sidebarBg.withValues(alpha: 0.22),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
               ),
-            ),
-            IconButton(
-              tooltip: 'Muat ulang data',
-              onPressed: _loadDashboardData,
-              icon: const Icon(Icons.refresh, color: _brandTeal),
-            ),
-          ],
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'DASHBOARD ADMINISTRATOR',
+                          style: TextStyle(
+                            color: _accentGold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Halo, $adminName',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        const Text(
+                          'Kelola data penginapan, ulasan pengunjung, QnA, pengguna, dan integrasi kuliner Medan.',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Muat ulang data',
+                    onPressed: _loadDashboardData,
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _selectMenu('hotel'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accentGold,
+                      foregroundColor: const Color(0xFF1C1917),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.hotel_rounded, size: 17),
+                    label: const Text(
+                      'Kelola Hotel',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _isSyncingKuliner ? null : _sinkronKuliner,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: _isSyncingKuliner
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.sync_rounded, size: 17),
+                    label: Text(
+                      _isSyncingKuliner ? 'Menyinkron...' : 'Sinkron Kuliner',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _bukaTautanDialog(
+                      'Cetak Laporan Rekap Hotel',
+                      '/admin/laporan/hotel',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.45),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.print_outlined, size: 17),
+                    label: const Text(
+                      'Cetak Laporan',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 18),
         if (_isLoading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: CircularProgressIndicator(color: _brandTeal)),
           )
         else ...[
           if (_errorMsg != null)
@@ -495,74 +726,62 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               final w = constraints.maxWidth;
               final crossAxisCount = w >= 760
                   ? 3
-                  : w >= 480
+                  : w >= 460
                   ? 2
                   : 1;
               return GridView.count(
                 crossAxisCount: crossAxisCount,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: w >= 760 ? 2.15 : 2.3,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: w >= 760 ? 2.1 : 2.35,
                 children: [
                   _StatCard(
                     value: '$_countHotel',
-                    title: 'Hotel',
+                    title: 'Total Hotel',
                     subtitle: '$_countGeo sudah punya koordinat',
+                    icon: Icons.hotel_rounded,
+                    accentColor: _brandTeal,
                     onTap: () => _selectMenu('hotel'),
                   ),
                   _StatCard(
                     value: '$_countPesanBaru',
-                    title: 'QnA belum dijawab',
+                    title: 'QnA Belum Dijawab',
                     subtitle: 'dari $_countPesan pertanyaan',
+                    icon: Icons.question_answer_rounded,
+                    accentColor: const Color(0xFFD97706),
                     onTap: () => _selectMenu('qna'),
                   ),
                   _StatCard(
                     value: '$_countUlasan',
-                    title: 'Ulasan pengunjung',
+                    title: 'Ulasan Pengunjung',
+                    subtitle: 'moderasi ulasan hotel',
+                    icon: Icons.star_rounded,
+                    accentColor: _accentGold,
                     onTap: () => _selectMenu('ulasan'),
                   ),
                   _StatCard(
                     value: '$_countPengguna',
-                    title: 'Pengguna',
+                    title: 'Pengguna Terdaftar',
+                    subtitle: 'kelola akun & peran',
+                    icon: Icons.people_alt_rounded,
+                    accentColor: const Color(0xFF0284C7),
                     onTap: () => _selectMenu('pengguna'),
                   ),
                   _StatCard(
                     value: '$_countKuliner',
-                    title: 'Data kuliner',
+                    title: 'Data Kuliner',
                     subtitle: 'sinkron: $_kulinerSyncTerakhir',
+                    icon: Icons.restaurant_rounded,
+                    accentColor: _accentWarm,
                     onTap: () => _selectMenu('kuliner'),
                   ),
                 ],
               );
             },
           ),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed: () => _bukaTautanDialog(
-                'Cetak Laporan Rekap Hotel',
-                '/admin/laporan/hotel',
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: _sidebarBg,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-                shape: const StadiumBorder(),
-              ),
-              icon: const Icon(Icons.print_outlined, size: 17),
-              label: const Text(
-                'Cetak Laporan Rekap Hotel',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
           _whitePanel(
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -1587,19 +1806,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _whitePanel({
     required Widget child,
-    EdgeInsetsGeometry padding = const EdgeInsets.all(22),
+    EdgeInsetsGeometry padding = const EdgeInsets.all(20),
   }) {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _borderSoft),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1637,12 +1856,16 @@ class _StatCard extends StatelessWidget {
   final String value;
   final String title;
   final String? subtitle;
+  final IconData icon;
+  final Color accentColor;
   final VoidCallback onTap;
 
   const _StatCard({
     required this.value,
     required this.title,
     this.subtitle,
+    required this.icon,
+    required this.accentColor,
     required this.onTap,
   });
 
@@ -1650,59 +1873,80 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFE6E1D6)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+                color: Colors.black.withValues(alpha: 0.035),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  fontFamily: 'Georgia',
-                  color: Color(0xFF14534B),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: accentColor, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF14534B),
+                        height: 1.05,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF182421),
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF182421),
-                ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Color(0xFF9CA3AF),
               ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

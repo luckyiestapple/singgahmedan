@@ -6,16 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/user_model.dart';
 
-/// Menyimpan status autentikasi (Bearer Token, User, dan Base URL API)
+/// Menyimpan status autentikasi (Bearer Token dan User)
 /// secara persisten menggunakan SharedPreferences.
 class AuthSession extends ChangeNotifier {
   static const _keyToken = 'auth_token';
   static const _keyUser = 'auth_user';
-  static const _keyBaseUrl = 'api_base_url';
 
   String? _token;
   UserModel? _user;
-  String _baseUrl = ApiConfig.defaultBaseUrl;
+  final String _baseUrl = ApiConfig.defaultBaseUrl;
   bool _initialized = false;
 
   String? get token => _token;
@@ -27,10 +26,6 @@ class AuthSession extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _token = prefs.getString(_keyToken);
-    final savedUrl = prefs.getString(_keyBaseUrl);
-    if (savedUrl != null && savedUrl.trim().isNotEmpty) {
-      _baseUrl = savedUrl.trim();
-    }
     final userRaw = prefs.getString(_keyUser);
     if (userRaw != null && userRaw.isNotEmpty) {
       try {
@@ -43,15 +38,6 @@ class AuthSession extends ChangeNotifier {
       }
     }
     _initialized = true;
-    notifyListeners();
-  }
-
-  Future<void> setBaseUrl(String url) async {
-    final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
-    if (normalized.isEmpty) return;
-    _baseUrl = normalized;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyBaseUrl, _baseUrl);
     notifyListeners();
   }
 
