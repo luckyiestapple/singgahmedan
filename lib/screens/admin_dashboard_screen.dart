@@ -339,7 +339,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   children: _menus.map((m) {
                     final isOn = _activeMenu == m.id;
-                    final showQnaBadge = m.id == 'qna' && _countPesanBaru > 0;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Material(
@@ -377,25 +376,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                     ),
                                   ),
                                 ),
-                                if (showQnaBadge)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _accentGold,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      '$_countPesanBaru',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF1C1917),
-                                      ),
-                                    ),
-                                  ),
                               ],
                             ),
                           ),
