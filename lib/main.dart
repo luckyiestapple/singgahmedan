@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/user_dashboard_screen.dart';
 import 'services/api_service.dart';
 import 'services/auth_session.dart';
 
@@ -46,7 +47,15 @@ class _SinggahMedanAppState extends State<SinggahMedanApp> {
           home: !_session.isInitialized
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : _session.isAuthenticated
-              ? AdminDashboardScreen(session: _session, apiService: _apiService)
+              ? ((_session.user?.isAdmin ?? false)
+                    ? AdminDashboardScreen(
+                        session: _session,
+                        apiService: _apiService,
+                      )
+                    : UserDashboardScreen(
+                        session: _session,
+                        apiService: _apiService,
+                      ))
               : LoginScreen(session: _session, apiService: _apiService),
         );
       },

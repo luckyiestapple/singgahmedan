@@ -14,8 +14,16 @@ class ApiConfig {
 
   static const String loginEndpoint = '/auth/login';
   static const String registerEndpoint = '/auth/register';
+  static const String lupaSandiEndpoint = '/auth/lupa-sandi';
   static const String logoutEndpoint = '/auth/logout';
   static const String profileEndpoint = '/auth/me';
   static const String penginapanEndpoint = '/hotels';
+  static const String kecamatanEndpoint = '/kecamatan';
   static const String kulinerEndpoint = '/kuliner';
+  static const String reviewsEndpoint = '/reviews';
+  static const String userDashboardEndpoint = '/akun/dashboard';
+  static const String userProfileEndpoint = '/akun/profile';
+  static const String favoritEndpoint = '/favorit';
+  static const String tanyaEndpoint = '/tanya';
+  static const String notifikasiEndpoint = '/notifikasi';
 }

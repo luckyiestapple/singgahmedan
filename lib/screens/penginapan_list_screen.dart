@@ -104,11 +104,13 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
   }
 
   Future<void> _openDetail(PenginapanModel item) async {
+    final isAdmin = widget.session.user?.isAdmin ?? false;
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => PenginapanDetailScreen(
           apiService: widget.apiService,
           penginapan: item,
+          isAdmin: isAdmin,
         ),
       ),
     );
@@ -197,11 +199,13 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreateForm,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
-      ),
+      floatingActionButton: (user?.isAdmin ?? false)
+          ? FloatingActionButton.extended(
+              onPressed: _openCreateForm,
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah'),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
@@ -333,6 +337,8 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
       );
     }
 
+    final isAdmin = widget.session.user?.isAdmin ?? false;
+
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
       itemCount: _items.length,
@@ -341,6 +347,7 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
         final item = _items[index];
         return _PenginapanCard(
           item: item,
+          isAdmin: isAdmin,
           onTap: () => _openDetail(item),
           onEdit: () => _openEditForm(item),
           onDelete: () => _confirmDelete(item),
@@ -352,12 +359,14 @@ class _PenginapanListScreenState extends State<PenginapanListScreen> {
 
 class _PenginapanCard extends StatelessWidget {
   final PenginapanModel item;
+  final bool isAdmin;
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _PenginapanCard({
     required this.item,
+    required this.isAdmin,
     required this.onTap,
     required this.onEdit,
     required this.onDelete,
@@ -500,19 +509,21 @@ class _PenginapanCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Update'),
-                  ),
-                  IconButton(
-                    tooltip: 'Hapus',
-                    onPressed: onDelete,
-                    icon: Icon(
-                      Icons.delete_outline,
-                      color: theme.colorScheme.error,
+                  if (isAdmin) ...[
+                    TextButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Update'),
                     ),
-                  ),
+                    IconButton(
+                      tooltip: 'Hapus',
+                      onPressed: onDelete,
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],

@@ -154,13 +154,30 @@ class ApiService {
   Future<List<PenginapanModel>> fetchPenginapan({
     String? search,
     String? status,
+    String? kecamatan,
+    String? sarapan,
+    double? ratingMin,
+    String? sort,
+    int limit = 50,
   }) async {
-    final query = <String, String>{};
+    final query = <String, String>{'limit': limit.toString()};
     if (search != null && search.trim().isNotEmpty) {
       query['q'] = search.trim();
     }
     if (status != null && status.isNotEmpty && status != 'semua') {
       query['status'] = status;
+    }
+    if (kecamatan != null && kecamatan.trim().isNotEmpty) {
+      query['kecamatan'] = kecamatan.trim();
+    }
+    if (sarapan != null && sarapan.trim().isNotEmpty) {
+      query['sarapan'] = sarapan.trim();
+    }
+    if (ratingMin != null && ratingMin > 0) {
+      query['rating_min'] = ratingMin.toString();
+    }
+    if (sort != null && sort.trim().isNotEmpty) {
+      query['sort'] = sort.trim();
     }
 
     final response = await _send(
@@ -257,6 +274,293 @@ class ApiService {
         .whereType<Map<String, dynamic>>()
         .map(KulinerModel.fromJson)
         .toList();
+  }
+
+  /// Mengambil data ringkasan dan daftar untuk dashboard user (/akun).
+  Future<Map<String, dynamic>> fetchUserDashboard() async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.userDashboardEndpoint),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+  }
+
+  /// Memperbarui profil user dan opsional mengganti password.
+  Future<String> updateUserProfile({
+    required String nama,
+    required String email,
+    String? noHp,
+    String? jenisKelamin,
+    String? tanggalLahir,
+    String? kotaAsal,
+    String? passwordLama,
+    String? passwordBaru,
+    String? passwordKonfirmasi,
+  }) async {
+    final payload = <String, dynamic>{
+      'nama': nama.trim(),
+      'email': email.trim(),
+      'no_hp': (noHp ?? '').trim(),
+      'jenis_kelamin': (jenisKelamin ?? '').trim(),
+      'tanggal_lahir': (tanggalLahir ?? '').trim(),
+      'kota_asal': (kotaAsal ?? '').trim(),
+      if (passwordBaru != null && passwordBaru.isNotEmpty) ...{
+        'password_lama': passwordLama ?? '',
+        'password_baru': passwordBaru,
+        'password_konfirmasi': passwordKonfirmasi ?? '',
+      },
+    };
+
+    final response = await _send(
+      () => _client.put(
+        _buildUri(ApiConfig.userProfileEndpoint),
+        headers: _headers(),
+        body: jsonEncode(payload),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    if (body['data'] is Map<String, dynamic> && session.token != null) {
+      final updatedUser = UserModel.fromJson(
+        body['data'] as Map<String, dynamic>,
+      );
+      await session.saveSession(token: session.token!, user: updatedUser);
+    }
+    return (body['message'] ?? 'Profil berhasil diperbarui.').toString();
+  }
+
+  /// Toggle simpan/hapus hotel favorit user.
+  Future<({bool favorited, String message})> toggleFavorit(int hotelId) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri('${ApiConfig.favoritEndpoint}/$hotelId'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (
+      favorited: body['favorited'] == true,
+      message: (body['message'] ?? 'Favorit diperbarui.').toString(),
+    );
+  }
+
+  /// Mengirim ulasan baru untuk sebuah hotel.
+  Future<String> submitReview({
+    required int hotelId,
+    required int rating,
+    String? judul,
+    required String isi,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri(ApiConfig.reviewsEndpoint),
+        headers: _headers(),
+        body: jsonEncode({
+          'hotel_id': hotelId,
+          'rating': rating,
+          if (judul != null && judul.trim().isNotEmpty) 'judul': judul.trim(),
+          'isi': isi.trim(),
+        }),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Ulasan berhasil disimpan.').toString();
+  }
+
+  /// Mengirim pertanyaan baru (QnA) untuk sebuah hotel.
+  Future<String> submitPertanyaan({
+    required int hotelId,
+    required String pertanyaan,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri('${ApiConfig.penginapanEndpoint}/$hotelId/tanya'),
+        headers: _headers(),
+        body: jsonEncode({'pertanyaan': pertanyaan.trim()}),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Pertanyaan berhasil diajukan.').toString();
+  }
+
+  /// Memperbarui pertanyaan QnA milik sendiri.
+  Future<String> updatePertanyaan({
+    required int id,
+    required String pertanyaan,
+  }) async {
+    final response = await _send(
+      () => _client.put(
+        _buildUri('${ApiConfig.tanyaEndpoint}/$id'),
+        headers: _headers(),
+        body: jsonEncode({'pertanyaan': pertanyaan.trim()}),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Pertanyaan berhasil diperbarui.').toString();
+  }
+
+  /// Menghapus pertanyaan QnA milik sendiri.
+  Future<String> deletePertanyaan(int id) async {
+    final response = await _send(
+      () => _client.delete(
+        _buildUri('${ApiConfig.tanyaEndpoint}/$id'),
+        headers: _headers(),
+      ),
+    );
+
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Pertanyaan berhasil dihapus.').toString();
+  }
+
+  /// Mengambil daftar kecamatan penginapan di Medan.
+  Future<List<String>> fetchKecamatan() async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.kecamatanEndpoint),
+        headers: _headers(),
+      ),
+    );
+    final body = _decodeBody(response);
+    final list = _extractList(body['data'] ?? body);
+    return list
+        .map((e) => e is Map ? (e['kecamatan'] ?? '').toString() : e.toString())
+        .where((e) => e.trim().isNotEmpty)
+        .toList();
+  }
+
+  /// Mengambil daftar ulasan publik untuk hotel tertentu.
+  Future<List<Map<String, dynamic>>> fetchHotelReviews(int hotelId) async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.reviewsEndpoint, {'hotel_id': hotelId.toString()}),
+        headers: _headers(),
+      ),
+    );
+    final body = _decodeBody(response);
+    return _extractList(body['data'] ?? body)
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// Memperbarui ulasan milik sendiri.
+  Future<String> updateReview({
+    required int id,
+    required int rating,
+    String? judul,
+    required String isi,
+  }) async {
+    final response = await _send(
+      () => _client.put(
+        _buildUri('${ApiConfig.reviewsEndpoint}/$id'),
+        headers: _headers(),
+        body: jsonEncode({
+          'rating': rating,
+          'judul': (judul ?? '').trim(),
+          'isi': isi.trim(),
+        }),
+      ),
+    );
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Ulasan berhasil diperbarui.').toString();
+  }
+
+  /// Menghapus ulasan milik sendiri.
+  Future<String> deleteReview(int id) async {
+    final response = await _send(
+      () => _client.delete(
+        _buildUri('${ApiConfig.reviewsEndpoint}/$id'),
+        headers: _headers(),
+      ),
+    );
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Ulasan berhasil dihapus.').toString();
+  }
+
+  /// Mengambil daftar QnA publik pada hotel tertentu.
+  Future<List<Map<String, dynamic>>> fetchHotelPertanyaan(int hotelId) async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri('${ApiConfig.penginapanEndpoint}/$hotelId/tanya'),
+        headers: _headers(),
+      ),
+    );
+    final body = _decodeBody(response);
+    return _extractList(body['data'] ?? body)
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  /// Mengirim jawaban pada pertanyaan QnA hotel.
+  Future<String> jawabPertanyaan({
+    required int id,
+    required String jawaban,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri('${ApiConfig.tanyaEndpoint}/$id/jawab'),
+        headers: _headers(),
+        body: jsonEncode({'jawaban': jawaban.trim()}),
+      ),
+    );
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Jawaban berhasil dikirim.').toString();
+  }
+
+  /// Mengambil notifikasi balasan QnA user.
+  Future<Map<String, dynamic>> fetchNotifikasi() async {
+    final response = await _send(
+      () => _client.get(
+        _buildUri(ApiConfig.notifikasiEndpoint),
+        headers: _headers(),
+      ),
+    );
+    final body = _decodeBody(response);
+    return body['data'] is Map<String, dynamic>
+        ? body['data'] as Map<String, dynamic>
+        : body;
+  }
+
+  /// Menandai semua notifikasi user sudah dibaca.
+  Future<void> bacaNotifikasi() async {
+    await _send(
+      () => _client.post(
+        _buildUri('${ApiConfig.notifikasiEndpoint}/baca'),
+        headers: _headers(),
+      ),
+    );
+  }
+
+  /// Reset password akun user dengan email + tanggal lahir.
+  Future<String> lupaSandi({
+    required String email,
+    required String tanggalLahir,
+    required String password,
+    required String password2,
+  }) async {
+    final response = await _send(
+      () => _client.post(
+        _buildUri(ApiConfig.lupaSandiEndpoint),
+        headers: _headers(withAuth: false),
+        body: jsonEncode({
+          'email': email.trim(),
+          'tanggal_lahir': tanggalLahir.trim(),
+          'password': password,
+          'password2': password2,
+        }),
+      ),
+    );
+    final body = _decodeBody(response);
+    return (body['message'] ?? 'Password berhasil diperbarui.').toString();
   }
 
   /// Mengambil data ringkasan dan daftar untuk dashboard admin.

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/api_exception.dart';
 import '../models/penginapan_model.dart';
 import '../services/api_service.dart';
 import '../utils/formatters.dart';
@@ -9,11 +10,13 @@ import 'penginapan_form_screen.dart';
 class PenginapanDetailScreen extends StatefulWidget {
   final ApiService apiService;
   final PenginapanModel penginapan;
+  final bool isAdmin;
 
   const PenginapanDetailScreen({
     super.key,
     required this.apiService,
     required this.penginapan,
+    this.isAdmin = false,
   });
 
   @override
@@ -23,11 +26,100 @@ class PenginapanDetailScreen extends StatefulWidget {
 class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
   late PenginapanModel _data;
   bool _hasChanged = false;
+  List<Map<String, dynamic>> _reviews = [];
+  List<Map<String, dynamic>> _qnaList = [];
+  bool _loadingSocial = true;
 
   @override
   void initState() {
     super.initState();
     _data = widget.penginapan;
+    _loadSocialData();
+  }
+
+  Future<void> _loadSocialData() async {
+    setState(() => _loadingSocial = true);
+    try {
+      final results = await Future.wait([
+        widget.apiService.fetchHotelReviews(_data.id),
+        widget.apiService.fetchHotelPertanyaan(_data.id),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _reviews = results[0];
+        _qnaList = results[1];
+      });
+    } catch (_) {
+      // Abaikan error parsial agar detail hotel tetap tampil.
+    } finally {
+      if (mounted) setState(() => _loadingSocial = false);
+    }
+  }
+
+  String? _resolveFotoUrl(String? raw) {
+    final f = (raw ?? '').trim();
+    if (f.isEmpty) return null;
+    if (f.startsWith('http://') || f.startsWith('https://')) return f;
+    final base = widget.apiService.session.baseUrl
+        .replaceFirst(RegExp(r'/api(/v1)?$'), '');
+    final path = f.startsWith('/') ? f : '/$f';
+    return '$base$path';
+  }
+
+  Future<void> _jawabPertanyaan(int inquiryId) async {
+    final ctrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Jawab Pertanyaan'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: ctrl,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Jawaban Anda',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) => (v == null || v.trim().length < 3)
+                ? 'Jawaban minimal 3 karakter.'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Kirim Jawaban'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        final msg = await widget.apiService.jawabPertanyaan(
+          id: inquiryId,
+          jawaban: ctrl.text,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+        }
+        await _loadSocialData();
+      } on ApiException catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+          );
+        }
+      }
+    }
+    ctrl.dispose();
   }
 
   Future<void> _openEdit() async {
@@ -70,29 +162,50 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
         appBar: AppBar(
           title: const Text('Detail Penginapan'),
           actions: [
-            IconButton(
-              tooltip: 'Update Data',
-              onPressed: _openEdit,
-              icon: const Icon(Icons.edit),
-            ),
+            if (widget.isAdmin)
+              IconButton(
+                tooltip: 'Update Data',
+                onPressed: _openEdit,
+                icon: const Icon(Icons.edit),
+              ),
           ],
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(
-              onPressed: _openEdit,
-              icon: const Icon(Icons.edit_note),
-              label: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('Update Data Penginapan'),
-              ),
-            ),
-          ),
-        ),
+        bottomNavigationBar: widget.isAdmin
+            ? SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton.icon(
+                    onPressed: _openEdit,
+                    icon: const Icon(Icons.edit_note),
+                    label: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('Update Data Penginapan'),
+                    ),
+                  ),
+                ),
+              )
+            : null,
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (_resolveFotoUrl(_data.foto) != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.network(
+                  _resolveFotoUrl(_data.foto)!,
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    height: 140,
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.hotel_outlined, size: 48),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Text(
               _data.namaPenginapan,
               style: theme.textTheme.headlineSmall?.copyWith(
@@ -205,6 +318,129 @@ class _PenginapanDetailScreenState extends State<PenginapanDetailScreen> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              'Ulasan Pengunjung (${_reviews.length})',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (_loadingSocial)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(12),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (_reviews.isEmpty)
+              const Text('Belum ada ulasan untuk penginapan ini.')
+            else
+              ..._reviews.map(
+                (r) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (r['penulis'] ?? 'Pengunjung').toString(),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            Text('★ ${r['rating'] ?? 5}'),
+                          ],
+                        ),
+                        if ((r['judul'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            r['judul'].toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Text((r['isi'] ?? '').toString()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(
+              'Tanya Jawab Pengunjung (${_qnaList.length})',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (!_loadingSocial && _qnaList.isEmpty)
+              const Text('Belum ada pertanyaan untuk penginapan ini.')
+            else
+              ..._qnaList.map((q) {
+                final qId = int.tryParse(q['id']?.toString() ?? '') ?? 0;
+                final jawaban = q['jawaban_list'] is List
+                    ? (q['jawaban_list'] as List)
+                          .whereType<Map<String, dynamic>>()
+                          .toList()
+                    : <Map<String, dynamic>>[];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (q['nama'] ?? 'Pengunjung').toString(),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: qId > 0 ? () => _jawabPertanyaan(qId) : null,
+                              child: const Text('Jawab'),
+                            ),
+                          ],
+                        ),
+                        Text((q['pesan'] ?? '').toString()),
+                        if (jawaban.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          ...jawaban.map(
+                            (ans) => Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${ans['nama'] ?? 'Admin'} (${ans['role'] ?? 'user'})',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Color(0xFF166534),
+                                    ),
+                                  ),
+                                  Text((ans['isi'] ?? '').toString()),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),

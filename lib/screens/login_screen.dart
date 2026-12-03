@@ -76,22 +76,161 @@ class _LoginScreenState extends State<LoginScreen> {
     return (list != null && list.isNotEmpty) ? list.first : null;
   }
 
-  void _bukaLupaSandiDialog() {
-    showDialog<void>(
+  Future<void> _bukaLupaSandiDialog() async {
+    final formKey = GlobalKey<FormState>();
+    final emailCtrl = TextEditingController(text: _emailController.text.trim());
+    final tglCtrl = TextEditingController();
+    final pwCtrl = TextEditingController();
+    final pw2Ctrl = TextEditingController();
+    bool submitting = false;
+    String? dialogError;
+
+    final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Lupa Sandi'),
-        content: const Text(
-          'Silakan atur ulang kata sandi melalui halaman Web Singgah Medan (/lupa-sandi) atau hubungi administrator.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Tutup'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Lupa Sandi'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Verifikasi email & tanggal lahir akun Anda untuk mengatur ulang kata sandi.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  if (dialogError != null) ...[
+                    Text(
+                      dialogError!,
+                      style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  TextFormField(
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    validator: (v) =>
+                        (v == null || !v.contains('@')) ? 'Email tidak valid.' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: tglCtrl,
+                    readOnly: true,
+                    onTap: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: DateTime(now.year - 20, now.month, now.day),
+                        firstDate: DateTime(1930),
+                        lastDate: now,
+                      );
+                      if (picked != null) {
+                        final mm = picked.month.toString().padLeft(2, '0');
+                        final dd = picked.day.toString().padLeft(2, '0');
+                        tglCtrl.text = '${picked.year}-$mm-$dd';
+                      }
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'Tanggal Lahir (YYYY-MM-DD)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      suffixIcon: Icon(Icons.calendar_today, size: 18),
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Tanggal lahir wajib diisi.' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: pwCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password Baru (min. 8 karakter)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    validator: (v) => (v == null || v.length < 8)
+                        ? 'Password minimal 8 karakter.'
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: pw2Ctrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Ulangi Password Baru',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    validator: (v) =>
+                        (v != pwCtrl.text) ? 'Konfirmasi password tidak sama.' : null,
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() {
+                        submitting = true;
+                        dialogError = null;
+                      });
+                      try {
+                        final msg = await widget.apiService.lupaSandi(
+                          email: emailCtrl.text,
+                          tanggalLahir: tglCtrl.text,
+                          password: pwCtrl.text,
+                          password2: pw2Ctrl.text,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(msg);
+                      } on ApiException catch (e) {
+                        setDialogState(() {
+                          submitting = false;
+                          dialogError = e.message;
+                        });
+                      } catch (_) {
+                        setDialogState(() {
+                          submitting = false;
+                          dialogError = 'Gagal mereset password.';
+                        });
+                      }
+                    },
+              child: submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan Password'),
+            ),
+          ],
+        ),
       ),
     );
+
+    emailCtrl.dispose();
+    tglCtrl.dispose();
+    pwCtrl.dispose();
+    pw2Ctrl.dispose();
+
+    if (result != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
+    }
   }
 
   InputDecoration _inputDecoration({
