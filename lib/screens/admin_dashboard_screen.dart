@@ -38,11 +38,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     (id: 'ulasan', label: 'Ulasan', icon: Icons.star_rounded),
     (id: 'qna', label: 'QnA', icon: Icons.question_answer_rounded),
     (id: 'pengguna', label: 'Pengguna', icon: Icons.people_alt_rounded),
-    (
-      id: 'kuliner',
-      label: 'Integrasi Kuliner',
-      icon: Icons.restaurant_rounded,
-    ),
+    (id: 'kuliner', label: 'Integrasi Kuliner', icon: Icons.restaurant_rounded),
   ];
 
   String _activeMenu = 'ringkasan';
@@ -151,7 +147,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _countHotel = _toInt(counts['hotel']);
         _countGeo = _toInt(counts['geo']);
         _pesanList = parsedPesan;
-        _countPesan = hasPesanList ? parsedPesan.length : _toInt(counts['pesan']);
+        _countPesan = hasPesanList
+            ? parsedPesan.length
+            : _toInt(counts['pesan']);
         _countPesanBaru = hasPesanList
             ? parsedPesan.where((p) => !_isQnaAnswered(p)).length
             : _toInt(counts['pesanBaru']);
